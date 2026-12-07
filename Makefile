@@ -4,23 +4,31 @@ CXX := $(shell $(ROOT_CONFIG) --cxx)
 endif
 
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
-CPPFLAGS += -Iinclude -Ibuild -DTCTSCAN_PROJECT_ROOT='"$(CURDIR)"'
+CPPFLAGS += -Iinclude -Ibuild -include build/project_root.h
 ROOT_CFLAGS := $(shell $(ROOT_CONFIG) --cflags)
 ROOT_LIBS := $(shell $(ROOT_CONFIG) --libs)
 LDLIBS += $(ROOT_LIBS) -lMinuit2 -lHistPainter
 
 SOURCES := $(wildcard src/*.cpp)
 OBJECTS := $(patsubst src/%.cpp,build/%.o,$(SOURCES))
-APPS := trc_to_root average_waveforms scan_amplitude scan_xy_maps peak_timing propagation_xy_maps
+APPS := trc_to_root average_waveforms scan_amplitude scan_xy_maps peak_timing propagation_xy_maps propagation_scan
 TARGETS := $(addprefix bin/,$(APPS))
 TEST_SOURCES := $(wildcard tests/test_*.cpp)
 TESTS := $(patsubst tests/%.cpp,build/%,$(TEST_SOURCES))
 
-.PHONY: all test test-propagation test-template check-template-fit regression clean FORCE
+.PHONY: all test test-propagation test-template test-xy test-plot-descriptions check-template-fit check-position-resolution regression clean FORCE
 all: $(TARGETS)
 
 build/source_revision.h: FORCE
 	python3 tools/source_revision.py $@
+
+build/project_root.h: FORCE
+	python3 tools/project_root.py $@
+
+build/quality_defaults.h: config/analysis_quality.json tools/analysis_quality.py
+	python3 tools/analysis_quality.py $@
+
+$(OBJECTS): build/project_root.h build/quality_defaults.h
 
 build/result_writer.o: build/source_revision.h
 
@@ -52,6 +60,27 @@ build/check_initial_fit: checks/template_fit/check_initial_fit.cpp $(OBJECTS) bu
 
 test-propagation: all
 	python3 tests/regression_propagation.py
+
+# Non-template XY entry point and validation. No template timing is executed.
+test-plot-descriptions: bin/propagation_xy_maps
+	python3 tests/test_plot_descriptions.py
+
+test-xy: bin/propagation_xy_maps bin/scan_xy_maps bin/propagation_scan check-position-resolution build/test_propagation
+	./build/test_propagation
+	./build/test_position_charge
+	python3 tests/test_xy_analysis.py
+	python3 tests/test_plot_descriptions.py
+	python3 checks/position_resolution/test_check.py
+	python3 tests/regression_propagation.py
+
+# Pixel position study, separate from production applications.
+check-position-resolution: build/extract_position_features build/test_position_charge
+
+build/extract_position_features: checks/position_resolution/extract_features.cpp checks/position_resolution/pulse_charge.h $(OBJECTS)
+	$(CXX) $(CPPFLAGS) $(ROOT_CFLAGS) $(CXXFLAGS) -MMD -MP -MF build/extract_position_features.d -MT $@ $< $(OBJECTS) -o $@ $(LDLIBS)
+
+build/test_position_charge: checks/position_resolution/test_charge.cpp checks/position_resolution/pulse_charge.h $(OBJECTS)
+	$(CXX) $(CPPFLAGS) $(ROOT_CFLAGS) $(CXXFLAGS) -MMD -MP -MF build/test_position_charge.d -MT $@ $< $(OBJECTS) -o $@ $(LDLIBS)
 
 clean:
 	rm -f build/*.o build/*.d build/test_* $(TARGETS)

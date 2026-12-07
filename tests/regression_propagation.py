@@ -1,4 +1,4 @@
-"""End-to-end CFD map check on a non-square XY fixture, independent of C++ estimators."""
+"""End-to-end CFD checks on XY and 1D fixtures, independent of C++ estimators."""
 import array
 import csv
 import json
@@ -19,10 +19,8 @@ def read_csv(path):
         return list(csv.DictReader(stream))
 
 
-def main():
+def make_fixture(source, axis=None):
     ROOT.gROOT.SetBatch(True)
-    source = ARTIFACTS / "fixture.root"
-    output = ARTIFACTS / "result"
     file = ROOT.TFile(str(source), "CREATE")
     info = ROOT.TTree("scan_info", "positions")
     wave = ROOT.TTree("waveforms", "shots")
@@ -49,6 +47,9 @@ def main():
     for k, identifier in enumerate((42, 7, 99, 10, 3, 81)):
         event[0] = identifier
         x[0], y[0] = (-100, 50)[k % 2], (-200, 0, 300)[k // 2]
+        if axis:
+            x[0], y[0], z[0] = 0, 0, 0
+            {"X": x, "Y": y, "Z": z}[axis][0] = (5-k)*25
         info.Fill()
         leading = k % 4
         for n in range(24):
@@ -56,9 +57,9 @@ def main():
             for c in range(4):
                 t0[c] = (47.91 + n * .003 + c * .00007) * 1e-9
                 clipped[c] = int(k == 0 and n == 0)
-                amplitude = .030 if c == leading else .010
+                amplitude = .030 if c == leading else .020
                 if c == (leading + 1) % 4:
-                    amplitude = .035 if n % 2 == 0 else .015
+                    amplitude = .035 if n % 2 == 0 else .020
                 if k == 5 or (k == 0 and n == 1):
                     amplitude = .001
                 center = 53.4 + .02 * k + .04 * c + .005 * (n % 5 - 2)
@@ -70,15 +71,24 @@ def main():
             wave.Fill()
     info.Write()
     wave.Write()
-    ROOT.TNamed("source_trace_directory", "fixture_2dYX").Write()
+    ROOT.TNamed("source_trace_directory", "fixture_1d" + axis if axis else "fixture_2dYX").Write()
     file.Close()
 
+    return samples
+
+
+def main():
+    source = ARTIFACTS / "fixture.root"
+    output = ARTIFACTS / "result"
+    samples = make_fixture(source)
     command = [str(PROJECT / "bin/propagation_xy_maps"), str(source), "--output-dir", str(output)]
     result = subprocess.run(command, capture_output=True, text=True)
     (ARTIFACTS / "run.log").write_text(result.stdout + result.stderr)
     assert result.returncode == 0, result.stderr
     assert (output / "COMPLETE").exists()
     conditions = json.loads((output / "conditions.json").read_text())
+    assert conditions["quality_profile"] == json.loads((PROJECT / "config/analysis_quality.json").read_text())
+    assert conditions["min_amplitude_mv"] == 15
     assert conditions["cfd_fraction"] == .5 and conditions["min_valid"] == 20
     rows = read_csv(output / "propagation_delay.csv")
     assert len(rows) == 6 * 24
@@ -148,5 +158,105 @@ def main():
     print("Artifacts:", ARTIFACTS)
 
 
+def check_1d():
+    for axis in ("X", "Y", "Z"):
+        source = ARTIFACTS / ("fixture_1d" + axis + ".root")
+        samples = make_fixture(source, axis)
+        for label, flags in (("default", []), ("masked", ["--min-valid", "25"]),
+                             ("single", ["--segments", "2", "--min-valid", "1"])):
+            output = ARTIFACTS / ("one_dimensional_" + axis + "_" + label)
+            command = [str(PROJECT / "bin/propagation_scan"), str(source), "--output-dir", str(output), *flags]
+            result = subprocess.run(command, capture_output=True, text=True)
+            assert result.returncode == 0, result.stderr
+            assert (output / "COMPLETE").is_file()
+            conditions = json.loads((output / "conditions.json").read_text())
+            assert conditions["analysis"] == "propagation_scan"
+            assert conditions["display_axes"] == [axis]
+            assert "excluded from PNG and ROOT graphs" in conditions["mask_definition"]
+            assert conditions["cfd_fraction"] == .5 and conditions["min_amplitude_mv"] == 15
+            assert conditions["min_snr"] == 5
+            rows = read_csv(output / "propagation_delay.csv")
+            summary = read_csv(output / "position_values.csv")
+            coords = [float(r[axis.lower() + "_um"]) for r in summary]
+            assert coords == sorted(coords)
+            accepted = [r for r in summary if r["map_valid"] == "1"]
+            assert len(accepted) == {"default": 5, "masked": 0, "single": 5}[label]
+            root = ROOT.TFile(str(output / "graphs.root"), "READ")
+            for name, column in (("propagation_delay_vs_voltage", "leading_amplitude_mV"),
+                                 ("propagation_delay_vs_stage_position", axis.lower() + "_um")):
+                graph = root.Get(name)
+                assert graph.GetN() == len(accepted)
+                for i, row in enumerate(accepted):
+                    valid = [float(r["delay_ns"]) for r in rows if r["event_number"] == row["event_number"] and r["valid"] == "1"]
+                    mean = statistics.mean(valid)
+                    error = statistics.stdev(valid) / math.sqrt(len(valid)) if len(valid) > 1 else 0
+                    assert math.isclose(graph.GetPointX(i), float(row[column]), abs_tol=1e-9)
+                    assert math.isclose(graph.GetPointY(i), mean, abs_tol=1e-9)
+                    assert math.isclose(graph.GetErrorY(i), error, abs_tol=1e-10)
+                    assert graph.GetErrorX(i) == 0
+                for ch in range(1, 5):
+                    selected = [r for r in accepted if int(r["leading_channel"]) == ch]
+                    curve = root.Get(name + "_C" + str(ch))
+                    assert curve.GetN() == len(selected)
+                    for i, row in enumerate(selected):
+                        assert math.isclose(curve.GetPointX(i), float(row[column]), abs_tol=1e-9)
+                        assert math.isclose(curve.GetPointY(i), float(row["mean_delay_ns"]), abs_tol=1e-9)
+                assert (output / (name + ".png")).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+            all_rows = read_csv(output / "all_channels_delay.csv")
+            all_summary = read_csv(output / "channel_position_values.csv")
+            assert len(all_rows) == 4 * len(rows) and len(all_summary) == 24
+            indexed = {(r["event_number"], r["segment_number"], r["channel"]): r for r in all_rows}
+            for row in rows:
+                assert indexed[row["event_number"], row["segment_number"], row["channel"]] == row
+            for row in all_rows:
+                if row["valid"] != "1":
+                    assert row["reason"] in ("clipped", "low_amplitude")
+                    continue
+                event, segment, ch = (int(row[k]) for k in ("event_number", "segment_number", "channel"))
+                times, values = samples[event, segment, ch]
+                baseline = statistics.mean(v for t, v in zip(times, values) if 48 <= t <= 51)
+                peak = min((i for i, t in enumerate(times) if 51.5 <= t <= 56.5), key=values.__getitem__)
+                level = .5 * (baseline - values[peak])
+                j = [i for i in range(peak) if times[i] >= 51 and
+                     baseline - values[i] < level <= baseline - values[i+1]][-1]
+                expected = times[j] + (level - baseline + values[j]) / (values[j] - values[j+1]) * (times[j+1] - times[j])
+                assert math.isclose(float(row["delay_ns"]), expected, abs_tol=1e-10)
+            all_accepted = [r for r in all_summary if r["graph_valid"] == "1"]
+            assert len(all_accepted) == (0 if label == "masked" else 20)
+            for row in all_summary:
+                valid = [float(r["delay_ns"]) for r in all_rows if r["event_number"] == row["event_number"]
+                         and r["channel"] == row["channel"] and r["valid"] == "1"]
+                assert len(valid) == int(row["n_valid"])
+                assert (row["graph_valid"] == "1") == (len(valid) >= conditions["min_valid"])
+                if valid:
+                    assert math.isclose(float(row["mean_delay_ns"]), statistics.mean(valid), abs_tol=1e-10)
+                if len(valid) > 1:
+                    assert math.isclose(float(row["stderr_ns"]), statistics.stdev(valid)/math.sqrt(len(valid)), abs_tol=1e-10)
+            for stem, column in (("propagation_delay_vs_voltage", "amplitude_mV"),
+                                 ("propagation_delay_vs_stage_position", axis.lower() + "_um")):
+                name = stem + "_all_channels"
+                graph = root.Get(name)
+                assert graph.GetN() == len(all_accepted)
+                for ch in range(1, 5):
+                    selected = [r for r in all_accepted if int(r["channel"]) == ch]
+                    curve = root.Get(name + "_C" + str(ch))
+                    assert curve.GetN() == len(selected)
+                    for i, row in enumerate(selected):
+                        assert math.isclose(curve.GetPointX(i), float(row[column]), abs_tol=1e-9)
+                        assert math.isclose(curve.GetPointY(i), float(row["mean_delay_ns"]), abs_tol=1e-9)
+                        assert math.isclose(curve.GetErrorY(i), float(row["stderr_ns"] or 0), abs_tol=1e-9)
+                assert (output / (name + ".png")).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+            assert len(list(output.glob("*.png"))) == 4
+            root.Close()
+            assert subprocess.run(command, capture_output=True).returncode != 0
+        for flags in (("--cfd-fraction", "1"), ("--alignment", "sample-index"), ("--min-valid", "0")):
+            output = ARTIFACTS / ("rejected_1d" + axis + flags[0])
+            result = subprocess.run([str(PROJECT / "bin/propagation_scan"), str(source),
+                                     "--output-dir", str(output), *flags], capture_output=True)
+            assert result.returncode != 0 and not output.exists()
+    print("PASS 1D propagation: X/Y/Z sorting, mean/standard error, leading-channel series, quality masks, empty/single-shot plots, ROOT/PNG, CLI and overwrite checks")
+
+
 if __name__ == "__main__":
     main()
+    check_1d()

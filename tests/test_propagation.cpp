@@ -19,6 +19,10 @@ int main(){
     try{
         FeatureCondition f{{0, 2}, {3, 9}};
         PropagationCondition c;
+        Require(c.min_amplitude_mv == 15 && c.min_snr == 5 && c.min_valid == 20, "Shared quality defaults");
+        Require(AnalyzeCfd(Pulse(0, 0, .7), f, c).reason == "low_amplitude", "14 mV is below shared threshold");
+        Require(AnalyzeCfd(Pulse(0, 0, .75), f, c).valid, "15 mV threshold is inclusive");
+        Require(AnalyzeCfd(Pulse(0, 0, .8), f, c).valid, "16 mV passes shared threshold");
         auto r = AnalyzeCfd(Pulse(), f, c);
         Require(r.valid && r.n_crossings == 1, "Triangular pulse must pass");
         Near(r.delay_ns, 5);

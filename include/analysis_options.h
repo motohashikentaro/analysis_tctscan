@@ -15,7 +15,8 @@ enum class AnalysisKind{
     kScanAmplitude,
     kScanXYMaps,
     kPeakTiming,
-    kPropagationXYMaps
+    kPropagationXYMaps,
+    kPropagationScan
 };
 
 struct AnalysisOptions{
@@ -40,6 +41,7 @@ struct AnalysisOptions{
     std::vector<std::string> arguments;
 };
 
+bool IsPropagationAnalysis(AnalysisKind kind);
 std::string AnalysisName(AnalysisKind kind);
 AnalysisOptions ParseAnalysisOptions(int argc, char* argv[], AnalysisKind kind);
 void PrintAnalysisHelp(const char* program, AnalysisKind kind);

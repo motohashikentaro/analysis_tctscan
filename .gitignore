@@ -2,7 +2,9 @@
 /build/*
 /data/
 /results/
-/review
+/review/*
+!/review/original_sources/
+!/review/migration_20261203.json
 __pycache__/
 *.pyc
 

@@ -10,7 +10,7 @@
         "/home/motohashi/miniconda3/envs/root_env/include"
       ],
       "defines": [
-        "TCTSCAN_PROJECT_ROOT=\"/home/motohashi/work/analysis_tctscan_ref\""
+        "TCTSCAN_PROJECT_ROOT=\"${workspaceFolder}\""
       ],
       "cppStandard": "c++20",
       "intelliSenseMode": "linux-gcc-x64"

@@ -2,9 +2,81 @@
 
 ## 保存と構成
 
-元のディレクトリ全体を `../analysis_tctscan_old/` に移動して保存しました。バックアップ内のソース24ファイルについて、作業中のSHA-256が変わっていないことを確認しました。照合用一覧は `backup_source_sha256.json` です。
+当初は元のディレクトリ全体を別名で保存し、ソース24ファイルのSHA-256が変わっていないことを確認しました。照合用一覧は `backup_source_sha256.json` です。2026-12-03に旧ソース・仕様書をこのプロジェクトの `review/original_sources/`、検証記録を `review/` へ統合しました。照合用一覧の相対パスは現在 `review/original_sources/` を基準に解釈できます。旧ディレクトリは不要です。
 
-新しい `data/` には、バックアップ側の既存10項目へのリンクを置いています。新しい解析コードは旧ソースをインクルードせず、`include/`、`src/`、`app/` に独立して実装しています。
+当初は旧データへのリンクを使用しましたが、現在の `data/` は22ファイルのROOTを持つ実ディレクトリです。解析コードは旧ソースをインクルードせず、`include/`、`src/`、`app/` に独立して実装しています。比較用の旧CSV・ROOTは `tests/reference/` に統合しています。元CSV・TRCを使う再変換比較は、入力がない場合には明示的にスキップします。
+
+## ディレクトリ統合・改名（2026-12-03）
+
+正式なプロジェクトディレクトリを `/home/motohashi/work/analysis_tctscan` にしました。別ディレクトリや圧縮バックアップは作成していません。
+
+- `review/` を実体として統合し、旧ソース・仕様書を `review/original_sources/`、オシロスコープのPDFを `docs/` に配置。
+- 旧ガウシアン解析の全4結果ディレクトリを `results/<Run>/peak_timing/gaussian_legacy/` または `gaussian_legacy_first100/` に配置。
+- 旧平均波形・1D波高・XYの結果は、回帰テスト用11ファイル（約554 kB）を `tests/reference/` に残して整理。
+- 元の755ファイルのうち709ファイルについて移設先のSHA-256を照合。残る46ファイルは再生成可能な結果・旧実行ファイルとして削除し、旧ディレクトリを廃止。ファイル対応は `review/migration_20261203.json` に記録。
+- ROOTデータ22ファイルはinode・サイズ・更新時刻が不変であることを確認。
+- `build/project_root.h` を生成して全オブジェクトの依存先に追加。移動後の `make` で結果保存先を更新でき、同じ場所での再実行では不要な再コンパイルが起きないことも確認。
+- ホームとプロジェクトのVS Code設定、コンパイルデータベース、発表資料の画像抽出スクリプトのパスを更新。当時のログ・条件ファイル内のパスは履歴として維持。
+
+改名・旧ディレクトリ削除後、`make -j2 all test check-template-fit check-position-resolution`、`make regression`、propagationの独立検証、初期テンプレート検査、位置再構成の5テストと電荷計算テストが成功しました。回帰比較ではCSV 5,157行とROOTマップ11個が旧数値結果に一致しました。実TRC再変換だけは元CSV・TRCがなく明示的にスキップし、`build/regression_report.json` は `passed_with_skips` です。
+
+平均波形を `--output-dir` なしでも実行し、`results/scan_20261021_154341/average_waveforms/migration_20261203/` に正常終了することと、旧ディレクトリが再作成されないことを確認しました。今回のログは `build/migration_20261203/` にあります。
+
+## 1D合計電圧・グラフ表記（2026-12-03）
+
+`scan_amplitude` にTotal VoltageとLeading + subleading Voltageを追加し、4chと合わせて6系列を描画します。各ch独立のベースライン差し引き後の波高を合計し、leading/subleadingは既存の最小電圧順で選択します。追加値は `position_values.csv` に保存します。全現行解析のグラフ・凡例のamplitude表記をVoltageへ変更し、既存ファイル名・CSV列名・コマンド名は維持しています。
+
+ビルド・単体テスト、`make regression test-propagation`、初期テンプレート検査、位置再構成の5テストが成功しました。実データのX/Yスキャンで既存4chの値が従来結果と一致し、追加CSVの順位・合計値もチャンネル別CSVから独立に照合しました。6系列のPNGも目視確認しました。元CSV・TRCがない実TRC再変換のみスキップしています。今回の回帰結果は `build/regression_xt5zt7ds/`、ログは `build/voltage_*.log` です。
+
+## 1Dグラフの縦軸下限（2026-12-03）
+
+1D電圧、位置再構成の標準偏差・RMS・電圧診断を0始まりとし、有効率・信号検出率・飽和率は0〜1に固定しました。バイアスの符号と2Dのステージ座標軸は維持します。ビルドと位置再構成の既存5テストが成功しました。
+
+全1DのX（161点）・Y（311点）を各点2000イベントで再実行しました。位置再構成は従来の暫定ピクセル座標・閾値を使い、`centroid_provisional_all2000_zero_axis_20261203/` に保存しました。PNG生成時の軸範囲を計測し、各Runの非負量96パネルが0始まり、有効率パネルの上限が1であることを確認しました。検証記録は `build/scan_*_zero_axis_verification.json`、実行一覧は `results/position_zero_axis_20261203_1d_report.json` です。
+
+電圧解析は `voltage_zero_axis_20261203/` に保存し、前回の `amplitudes.csv`・`position_values.csv` と完全一致することを確認しました。
+
+## 1Dのステージ座標・再構成位置散布図（2026-12-03）
+
+位置再構成の1D出力に `method_valid_<axis>_reconstruction_scatter.png` と `common_9_<axis>_reconstruction_scatter.png` を追加しました。各点は有効な1イベントで、横軸は測定点のステージ座標、縦軸は `reconstruction.csv` の再構成座標そのものです。9方法を同じ軸範囲で比較し、破線は座標が一致する直線です。既存の `min_valid` 条件を適用し、元の座標・バイアス図を維持しています。
+
+既存5テストに、符号を持つステージ座標、残差との区別、方法別・共通の採否、低件数の除外、2Dでは追加しないことを確認するテストを加え、全6件が成功しました。X/Y両Runの `centroid_provisional_all2000_zero_axis_20261203/` に保存済みの全2000イベントの結果から計4枚を追加し、全36パネルの描画件数が位置別CSVの有効件数と一致することを確認しました。各図の範囲・件数・作図コードSHA256は `reconstruction_scatter.json`、実行一覧は `results/position_scatter_20261203_1d_report.json` に保存しています。
+
+method_validの件数表示を `N = 成功イベント数 / 入力イベント総数` に更新しました。成功数は `min_valid` による描画除外前の全測定点の `n_valid`、入力数は同じ測定点の `n_requested` の合計です。成功数と描画数が異なる場合は `Plotted` を併記します。テストで両者の違いを確認し、X/Y両Runの図とメタデータを更新しました。common_9のPNGは更新前とバイト単位で一致することを確認して維持しました。実行記録は `results/position_scatter_event_counts_20261203_1d_report.json` です。
+
+## 位置再構成の閾値を15 mVへ統一（2026-12-03）
+
+位置再構成の `--min-amplitude-mv`（旧8 mV）と `--threshold-mv`（旧20 mV）の既定値をともに15 mVへ変更しました。単独の波形特徴抽出プログラムも15 mVを既定値とします。Chargeの15 mV交点・上側積分・長方形・合計値を三角波形の解析値と照合し、既定値を確認する人工ROOTの検証を含め、Pythonの全6テストと電荷計算テストが成功しました。
+
+全1DのX（161点）・Y（311点）を各点2000イベントで再解析し、`position_resolution_check/centroid_provisional_all2000_threshold15_20261203/` に保存しました。従来の暫定ピクセル座標、S/N・品質条件を使用し、両閾値が15 mVであることを条件JSON・抽出JSONで確認しました。各RunのPNG17枚、縦軸範囲、散布図の入力数・成功数・描画数を照合済みです。実行記録は `results/position_threshold15_20261203_1d_report.json` にあります。
+
+## 1Dの電極色帯・標準偏差0〜100 µm（2026-12-03）
+
+`config/electrodes/<Run>.csv` に観測候補中心・電極幅100 µm・読み出し/GNDの対応を保存し、ROOTのTBoxとPythonの色帯で共通利用します。Yスキャンの6電極は低い座標からGND・C4・C3・C2・C1・GNDです。両端のGNDを読み出しchに含めず、候補CSVにも役割・ch番号（GNDは0）を記録しました。
+
+位置再構成の7テストとビルドが成功しました。15 mV・各点2000イベントのX/Y結果について、電圧・バイアス・標準偏差・RMS・有効率・散布図を更新しました。Pythonの各Run17枚の全パネルでXは4本・Yは6本の帯があり、標準偏差の全パネルが0〜100 µmであることをPNG生成時に検証しました。元の位置別数値CSV・再構成CSVは維持し、ROOT電圧解析のCSVも前回の結果と一致しました。
+
+位置再構成図は `centroid_provisional_all2000_threshold15_20261203/`、電圧図は `voltage_electrodes_20261203/` に保存しました。作図条件・検証結果は `plot_conditions.json`、実行一覧は `results/electrode_bands_20261203_1d_report.json` と `results/voltage_electrodes_20261203_1d_report.json` にあります。
+
+## common_9の分解能重ね書き（2026-12-03）
+
+1Dのcommon_9位置分解能について、`common_9_<axis>_stddev_overlay_weights.png`（2/3/4chの3パネルでVoltage・Voltage²・Chargeを比較）と `common_9_<axis>_stddev_overlay_channels.png`（Voltage/Voltage²/Chargeの3パネルで2・3・4chを比較）を追加しました。両方とも縦軸0〜100 µm、電極色帯なしです。
+
+15 mV・各点2000イベントのX/Y両Runの保存済み位置別CSVから計4枚を生成しました。PNG生成時に全36系列の座標・標準偏差・最低件数によるマスクがcommon_9のCSVと一致すること、全12パネルの縦軸範囲と色帯がないことを確認しました。位置再構成の既存7テストも成功しました。図の構成・条件・検証記録は各出力先の `common_9_overlays.json`、実行一覧は `results/common9_overlays_20261203_1d_report.json` にあります。
+
+## common_9のbias重ね書き・電極色帯の復活（2026-12-03）
+
+common_9のbiasにも、ch数ごとに手法を比較する `common_9_<axis>_bias_overlay_weights.png` と、手法ごとにch数を比較する `common_9_<axis>_bias_overlay_channels.png` を追加しました。biasは再構成座標−ステージ座標の位置別平均を符号付きで表示し、0の基準線を入れます。stddev・biasの両方の重ね書き図で電極領域の色帯と凡例を復活させ、stddevの0〜100 µmは維持しました。
+
+X/Yの全1Dについて、15 mV・各点2000イベントの保存済み結果から計8枚を生成・更新しました。全72系列の座標・stddev/bias・最低件数によるマスクをcommon_9の位置別CSVと照合し、色帯数、stddev範囲、biasの0基準線を検証しました。数値CSVのSHA256は作図前後で一致し、既存7テストも成功しました。記録は各Runの `common_9_overlays.json` と `results/common9_stddev_bias_bands_20261203_1d_report.json` に保存しています。
+
+## common_9のreconstruction_scatter重ね書き（2026-12-03）
+
+`common_9_<axis>_reconstruction_scatter_overlay_weights.png`（2/3/4chごとにVoltage・Voltage²・Charge）と `common_9_<axis>_reconstruction_scatter_overlay_channels.png`（手法ごとに2・3・4ch）を追加しました。1点は1イベントの再構成位置で、間引きや平均化を行わず、半透明の点・電極色帯・再構成座標＝ステージ座標の破線を表示します。凡例のNは各系列の描画件数です。
+
+既存の散布図と重ね書き図でイベント配列を共用し、通常解析ではCSVを重複して読まないようにしました。既存7テストが成功し、15 mV・各点2000イベントのX/Y両Runで計4枚を生成しました。全36系列の件数をcommon_9位置別CSV、各系列の先頭座標を再構成CSVと照合し、電極帯・一致線・全描画点が軸範囲内であることも確認しました。元の数値CSVは維持しています。
+
+条件・各系列の件数・検証結果は各Runの `common_9_scatter_overlays.json`、実行一覧は `results/common9_scatter_overlays_20261203_1d_report.json` にあります。
 
 ## 実行した確認
 
@@ -114,3 +186,96 @@
 その後の現行実装では候補振幅範囲をpol2振幅で判定しており、先にサンプル波高200 mV以上を要求する
 旧試行の判定を外しているため、現在の候補数は989本になる。今回のチェックは現行 `peak_timing` と同じ選択である。
 テンプレート作成用の波形自体への初回適合を調べたものであり、独立評価の分解能を示すものではない。
+
+## 2026-12-05 性能評価の共通品質条件
+
+位置再構成だけ15 mV、時刻解析8 mVという既定値の不一致を解消しました。
+`config/analysis_quality.json` をC++の生成ヘッダとPythonの共通読込で参照し、
+波高15 mV・S/N 5・有効数20・共通時間窓を性能評価の既定値としました。
+ユーザーの指示により直接の波形確認と全ショット平均は維持しています。
+`AGENTS.md` に今後の共通設定・変更・検証ルールを記録しました。
+
+`make test test-propagation test-template check-position-resolution`、位置再構成のPython全8テストと
+電荷計算の数値検証が成功しました。14/15/16 mVの境界、位置・時刻で共通のbaselineノイズ、
+条件JSONの共通設定スナップショット、有効数不足時の `performance_valid` を検証しています。
+ログは `build/shared_quality_final_checks.log` と `build/shared_quality_position_tests.log` です。
+
+X（161位置）・Y（311位置）を各位置2000ショットで再解析し、到達時間・位置分解能を
+各Runの `propagation_scan/shared_quality15_20261205/` と
+`position_resolution_check/shared_quality15_20261205/` に保存しました。
+共通設定のスナップショット、実効閾値、件数、描画マスク、平均・標準誤差とROOT系列を照合済みです。
+到達時間の品質カット前の平均波高・leading chと個別ショットの波高・baseline・ノイズは旧結果と一致し、
+旧有効ショットのうち15 mV未満だけが新たに除外されることを全chで確認しました。
+実行検証記録は `results/shared_quality15_20261205_report.json` と
+`results/shared_quality15_20261205_position_report.json` です。
+
+## 2Dへの現行解析の展開（2026-12-05）
+
+テンプレートを使用する解析は凍結し、検証でも実行していません。
+`tools/analyze_xy.py` を追加し、Runごとの電極検出、9方法の位置再構成、
+全ch独立のCFD、イベント分布TH2、X/Y射影と電極領域表示を実行しました。
+
+- 新規 `tests/test_xy_analysis.py`：7件通過。6候補中4chのL字配置、1×4、Run座標移動、
+  対応不明、接続ch不足、位置等重みの射影、TH2のFill統計・領域、空グラフを検証。
+- 既存 `checks/position_resolution/test_check.py`：8件通過。既知重心、品質境界、
+  非正方XYのROOT入出力、既存1D散布図、電極検出など。
+- `build/test_propagation`、`build/test_position_charge` と
+  `tests/regression_propagation.py`：通過。非正方XYの独立CFD計算、1DのX/Y/Z、
+  平均・標準誤差・品質マスク・全ch系列・空／1イベント・上書き拒否を確認。
+- 電極候補のない人工ROOTについて、統合処理が `geometry_unresolved` として正常保存し、
+  再構成を実行せず、CFD・波高・診断を残すことを確認。
+
+実データ `scan_20261021_154341` の169位置・各2000イベントを、共通15 mV条件で解析しました。
+結果は `results/scan_20261021_154341/xy_analysis/shared_quality15_xy_final_20261205/` です。
+4つの観測候補が読み出しchへ一意に対応し、`COMPLETE` は `evaluated` です。
+自動検出された座標はC1=(-50,-50)、C2=(-550,-50)、C3=(-50,-550)、C4=(-550,-550) µmでした。
+固定座標を入力した結果ではありません。局所振幅の谷による概算中心であることと、
+中心のサンプリング区間を `electrode_candidates.csv`・`geometry.json` に保存しています。
+
+出力はPNG135枚、ROOT5ファイルです。再構成のcommon_9は各方法315792イベント、
+CFDはleading 315980イベント、全ch合計1253073 chイベントをヒストグラムに採用しています。
+件数は各位置の最低有効数条件を適用した描画対象の数です。
+
+```bash
+python tests/verify_xy_outputs.py \
+  results/scan_20261021_154341/xy_analysis/shared_quality15_xy_final_20261205
+```
+
+上記独立照合は通過しました。生のCFDイベントCSVから位置別平均・標準偏差を再計算し、
+ROOTマップ・マスクと比較しました。採用イベント数・ヒストグラムのEntriesと積分・
+時刻とVoltage/stage軸のFill統計、再構成の方法別／共通件数、射影の位置等重み平均も一致しました。
+全採用イベントが通常ビン内にあり、アンダーフロー／オーバーフローへの欠落がないことと、
+位置軸だけに電極領域オブジェクトがあることも確認しています。
+100イベントの試行版と、電極未確定の人工入力も同じ独立照合を通過しています。
+
+以前からある結果・条件JSONは変更していません。途中で中断した `.partial_*` は診断用の記録であり、
+正式な結果として使用するのは上記の `COMPLETE` があるディレクトリです。
+
+## グラフ説明書の共通出力（2026-12-05）
+
+`tools/plot_descriptions.py` に共通の図定義と日本語説明書の出力を追加しました。
+C++は `ResultWriter::Finish()`、Pythonは解析の確定前に呼び出します。
+統合XY解析は補足図の追加後に子解析の説明を更新し、親に子の説明へのリンクを出します。
+新規解析で未登録の図がある場合は完了を確定しません。
+
+既存 `results/` の65解析ディレクトリ・1981画像に `PLOTS.md` と
+`plot_descriptions.json` を追加しました。一覧は `results/PLOTS.md` です。
+保存済みの旧条件をそのまま参照し、現行既定値による補完は行っていません。
+`.partial_*` は対象外です。凍結中のテンプレート解析と旧ガウス解析は説明の追加だけで、再実行していません。
+追加前の2686ファイルについてサイズ・更新時刻の一致を確認しました。
+
+検証結果：
+
+- `tests/test_plot_descriptions.py`：7件通過。旧8 mVの保存値、元ファイルのバイト不変、
+  個別イベントのFillと平均波形Voltageの区別、bias／reconstruction／位置等重み射影、
+  子解析リンク、途中結果の除外、未登録図の拒否、保存済み件数、既存全図の定義、
+  引用符と空白を含むパスでのC++の正常終了前自動出力を検証。
+- `checks/position_resolution/test_check.py`：8件通過。Pythonの位置再構成から説明書まで正常保存。
+- `tests/regression_propagation.py`：1D X/Y/Zと非正方XYが通過。数値結果と画像件数は維持。
+- 人工ROOTから `tools/analyze_xy.py` を実行し、電極未確定でも診断・CFD・波高の図と説明が揃い、
+  親子の説明書とCOMPLETEが保存されることを確認。
+- 幾何チェックの新規出力にも説明書が同時作成されることを確認。
+- 既存説明書の対応ROOTオブジェクト1398個を20ファイルで照合し、全件存在を確認。
+
+新規図を追加・変更するときは `make test-plot-descriptions`、既存結果への説明更新は
+`python tools/plot_descriptions.py results --backfill` を使用します。

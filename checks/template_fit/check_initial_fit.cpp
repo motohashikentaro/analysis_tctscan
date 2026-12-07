@@ -178,7 +178,7 @@ void Distributions(int ch,const std::vector<Record>& records,const PulseTemplate
         for(int i=0;i<3;++i)correlation[i].SetPoint(correlation[i].GetN(),x[i],r.fit.chi2_ndf);
     }
     TCanvas cv("correlations","",1800,600);cv.Divide(3,1,.008,.008);
-    const char* titles[]={";Measurement point ID;#chi^{2}/ndf",";pol2 amplitude [mV];#chi^{2}/ndf",";Baseline noise RMS [mV];#chi^{2}/ndf"};
+    const char* titles[]={";Measurement point ID;#chi^{2}/ndf",";pol2 Voltage [mV];#chi^{2}/ndf",";Baseline noise RMS [mV];#chi^{2}/ndf"};
     for(int i=0;i<3;++i) {cv.cd(i+1);PlotSupporter::SetPadStyle(gPad);auto& g=correlation[i];
         g.SetTitle(titles[i]);g.SetMarkerStyle(20);g.SetMarkerSize(.45);g.SetMarkerColor(kBlue+1);
         if(g.GetN()){g.Draw("AP");PlotSupporter::SetAxesStyle(g.GetXaxis(),g.GetYaxis());}

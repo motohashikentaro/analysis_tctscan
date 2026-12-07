@@ -36,6 +36,7 @@ void WriteAverageCsv(const AveragedEvent& event, const std::filesystem::path& ou
 void WriteAverageSummary(const std::vector<AveragedEvent>& events, const AnalysisOptions& options,
                          const std::filesystem::path& output_path);
 void WriteAmplitudeCsv(const ScanResult& result, const std::filesystem::path& output_path);
+void WriteScanVoltageSummaryCsv(const ScanResult& result, const std::filesystem::path& output_path);
 void WriteXYCsv(const ScanResult& result, const std::filesystem::path& output_directory);
 std::vector<EventSelection> ScanSelections(const ScanResult& result);
 void WriteTimingHeaders(std::ostream& rows, std::ostream& summary, std::ostream& failures);

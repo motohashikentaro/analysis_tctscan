@@ -116,9 +116,14 @@ def main():
     assert len(errors) > .9 * len(data)
     rmse = math.sqrt(statistics.mean(e * e for e in errors))
     assert rmse < .015, rmse
+    conditions = json.loads((first / "conditions.json").read_text())
+    assert conditions["quality_profile"] == json.loads((PROJECT / "config/analysis_quality.json").read_text())
+    assert conditions["evaluation_min_amplitude_mv"] == 15
+    assert conditions["evaluation_min_valid"] == 20
     for s in rows(first / "summary.csv"):
         common = [r for r in data if r["event_number"] == s["event_number"] and r["channel"] == s["channel"] and r["common"] == "1"]
         assert int(s["n_common"]) == len(common)
+        assert (s["performance_valid"] == "1") == (len(common) >= 20)
         key = {"linear_cfd50": "linear_cfd50_ns", "template_cfd50": "template_cfd50_ns", "sample_minimum": "sample_minimum_ns", "template_peak": "template_peak_ns"}.get(s["metric"])
         if key:
             times = [float(r[key]) for r in common]
@@ -127,6 +132,10 @@ def main():
     second = ARTIFACTS / "reloaded"
     run(source, second, ["--template-input", str(first / "templates")])
     assert (first / "peak_timing.csv").read_bytes() == (second / "peak_timing.csv").read_bytes()
+    low_count = ARTIFACTS / "insufficient_performance_count"
+    run(source, low_count, ["--template-input", str(first / "templates"), "--min-valid", "1000", "--plot-segments", "none"])
+    assert all(s["performance_valid"] == "0" for s in rows(low_count / "summary.csv"))
+    assert (first / "peak_timing.csv").read_bytes() == (low_count / "peak_timing.csv").read_bytes()
     # Inadequate pool must fail rather than silently widening cuts or using odd shots.
     run(source, ARTIFACTS / "insufficient", ["--template-min-count", "1000", "--template-max-count", "1000"], success=False)
     run(source, ARTIFACTS / "even_plot", ["--plot-segments", "0"], success=False)

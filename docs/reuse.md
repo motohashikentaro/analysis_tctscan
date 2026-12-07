@@ -109,7 +109,7 @@ TRCのバイナリ解釈とCSVの列解釈は別の関数です。変換全体�
 
 // 既存テンプレートの再利用。元の時間軸を渡し、位置ごとの遅延を引かない。
 auto pulse_template = tctscan::LoadPulseTemplate("templates/C2.template");
-tctscan::PropagationCondition quality; // amplitude >=8 mV, S/N >=5, fraction=0.5
+tctscan::PropagationCondition quality; // amplitude >=15 mV, S/N >=5, fraction=0.5
 const auto result = tctscan::FitTemplate(shot.waveforms[1], pulse_template, quality);
 if (result.fit_ok) {
     double toa_ns = result.toa_ns;             // フィット関数のCFD50

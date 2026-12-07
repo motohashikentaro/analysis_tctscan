@@ -1,0 +1,13 @@
+{
+  "average_waveforms/scan_20261021_154341/root_style/event_00000_seg0000_n2000_trigger.csv": "4db0aa4710576f873165360414c343224ddf95d9a0a84aac1d2084d78b695f74",
+  "average_waveforms/scan_20261021_154341/root_style/event_00084_seg0000_n2000_trigger.csv": "0a503adb7f48c1457c499778934a1193a9487bbaccdadc97383914f5753613fa",
+  "average_waveforms/scan_20261021_154341/root_style/event_00168_seg0000_n2000_trigger.csv": "2ade74fc94ce70e58d52b0535edfd2be38cf6cf565dd7637c4b799c450bac201",
+  "average_waveforms/scan_20261021_164141/root_style/event_00000_seg0000_n2000_trigger.csv": "a51ac4bfc5133a2ba2ac42e80b781f0c8dbe6808dbfa20c4c705d39764d666c3",
+  "average_waveforms/scan_20261021_164141/root_style/event_00080_seg0000_n2000_trigger.csv": "e6b8ab041ac454959bc75eb6b5ef523017e4da487f9ac46fe9208cd2670dd511",
+  "average_waveforms/scan_20261021_164141/root_style/event_00160_seg0000_n2000_trigger.csv": "090bcb91d33c6f4832ebc7892a6a89e0b98adf712832350c3edbb253f22c986b",
+  "scan_amplitude/scan_20261021_164141/amplitudes.csv": "852aa504c12611ae7d5edc303376879f576616b085398f01dd539a74209b498e",
+  "scan_amplitude/scan_20261022_112522/amplitudes.csv": "6827aa15d6f8eaa3046d7be9a069193585ee00fcc9003c6950c783fc2690efb9",
+  "scan_xy_maps/scan_20261021_154341/channel_values.csv": "834032ca089854d929b364e2ab35b92303a40e206f75f94b92bddfbec1528a2c",
+  "scan_xy_maps/scan_20261021_154341/position_values.csv": "6fed91a0740e85e31285cdefbe65b200e8f8d7d59f580ab4390d46db77ba0f0a",
+  "scan_xy_maps/scan_20261021_154341/maps.root": "7e911b42bfa01321344facce14a8f3442b0651550e4fb654503204891401dec2"
+}

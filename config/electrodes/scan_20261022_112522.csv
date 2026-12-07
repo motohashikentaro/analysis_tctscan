@@ -1,0 +1,7 @@
+axis,center_um,width_um,role,channel,label
+Y,-2020,100,ground,0,GND
+Y,-1570,100,readout,4,C4
+Y,-1070,100,readout,3,C3
+Y,-560,100,readout,2,C2
+Y,-60,100,readout,1,C1
+Y,450,100,ground,0,GND

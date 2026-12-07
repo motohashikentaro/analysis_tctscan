@@ -11,6 +11,11 @@
 #include <limits>
 #include <numeric>
 #include <sstream>
+#include <cerrno>
+#include <spawn.h>
+#include <sys/wait.h>
+
+extern char** environ;
 
 #include <TROOT.h>
 #include <TSystem.h>
@@ -70,6 +75,9 @@ std::string ResultWriter::WriteConditions(const AnalysisOptions& options, Analys
     std::ostringstream timestamp;
     timestamp << std::put_time(std::gmtime(&now), "%Y-%m-%dT%H:%M:%SZ");
     json << "{\n  \"schema_version\": 1,\n"
+         << "  \"quality_profile_path\": \"config/analysis_quality.json\",\n"
+         << "  \"quality_profile\": " << quality_defaults::kProfileJson << ",\n"
+         << "  \"quality_scope\": \"performance evaluation only; selected shots remain unfiltered in direct waveform/amplitude averages\",\n"
          << "  \"analysis\": " << JsonQuote(AnalysisName(kind)) << ",\n"
          << "  \"tag\": " << JsonQuote(options.tag) << ",\n"
          << "  \"created_utc\": " << JsonQuote(timestamp.str()) << ",\n"
@@ -100,25 +108,41 @@ std::string ResultWriter::WriteConditions(const AnalysisOptions& options, Analys
         json << "  \"amplitude_definition\": \"baseline(mean waveform)-minimum(mean waveform), mV\",\n"
              << "  \"coordinate_tolerance_um\": " << kCoordinateToleranceUm << ",\n";
     }
+    if(kind == AnalysisKind::kScanAmplitude){
+        json << "  \"rank_definition\": \"ascending raw minimum voltage; exact ties: lower channel number first\",\n"
+             << "  \"total_definition\": \"sum of independent channel amplitudes\",\n"
+             << "  \"leading_subleading_definition\": \"sum of independent leading and subleading channel amplitudes\",\n";
+    }
     if(kind == AnalysisKind::kScanXYMaps){
         json << "  \"rank_definition\": \"ascending raw minimum voltage; exact ties: lower channel number first\",\n"
              << "  \"total_definition\": \"sum of independent channel amplitudes\",\n"
              << "  \"display_axes\": [\"X\", \"Y\"],\n";
     }
-    if(kind == AnalysisKind::kPropagationXYMaps){
+    if(IsPropagationAnalysis(kind)){
         json << "  \"leading_definition\": \"maximum baseline-subtracted trigger-aligned mean-waveform amplitude; fixed per position; exact ties: lower channel first\",\n"
              << "  \"delay_definition\": \"individual-shot negative-pulse CFD time relative to laser trigger; no position or channel offset subtraction\",\n"
              << "  \"crossing_definition\": \"last upward crossing of baseline-V before signal-window minimum, after baseline end; linear interpolation\",\n"
              << "  \"noise_definition\": \"baseline sample standard deviation (N-1); positive noiseless pulses pass SNR cut\",\n"
              << "  \"rejection_policy\": \"clipped, signal-edge peak, nonpositive/low amplitude, low SNR, missing crossing, invalid waveform/window; average selection includes clipped shots\",\n"
              << "  \"map_statistic\": \"arithmetic mean of valid individual-shot CFD times; sample stddev and stderr; median also saved\",\n"
-             << "  \"mask_definition\": \"valid_mask=0 below min_valid; masked ROOT time bins contain 0 placeholders; gray in PNG\",\n"
+             << "  \"mask_definition\": " << JsonQuote(kind == AnalysisKind::kPropagationXYMaps ?
+                    "valid_mask=0 below min_valid; masked ROOT time bins contain 0 placeholders; gray in PNG" :
+                    "map_valid=0 below min_valid; excluded from PNG and ROOT graphs; retained in CSV") << ",\n"
              << "  \"cfd_fraction\": " << options.propagation.cfd_fraction << ",\n"
              << "  \"min_amplitude_mv\": " << options.propagation.min_amplitude_mv << ",\n"
              << "  \"min_snr\": " << options.propagation.min_snr << ",\n"
              << "  \"min_valid\": " << options.propagation.min_valid << ",\n"
              << "  \"coordinate_tolerance_um\": " << kCoordinateToleranceUm << ",\n"
-             << "  \"display_axes\": [\"X\", \"Y\"],\n";
+             << "  \"display_axes\": " << (kind == AnalysisKind::kPropagationXYMaps ? "[\"X\", \"Y\"]" :
+                    "[" + JsonQuote(std::string(1, ReadScanAxis(source_directory))) + "]") << ",\n";
+        {
+            json << "  \"all_channels_definition\": \"CFD and quality cuts applied independently to each channel at every position; no leading-channel selection for all_channels graphs\",\n"
+                 << "  \"all_channels_voltage_definition\": \"each channel baseline(mean waveform)-minimum(mean waveform), mV\",\n";
+        }
+        if(kind == AnalysisKind::kPropagationScan){
+            json << "  \"voltage_definition\": \"leading channel baseline(mean waveform)-minimum(mean waveform), mV\",\n"
+                 << "  \"graph_statistic\": \"one point per position passing min_valid; mean valid-shot delay with sample standard error; no x error\",\n";
+        }
     }
     if(kind == AnalysisKind::kPeakTiming){
         json << "  \"timing_schema_version\": 2,\n"
@@ -130,6 +154,8 @@ std::string ResultWriter::WriteConditions(const AnalysisOptions& options, Analys
              << "  \"primary\": \"same odd shots with valid linear CFD and template chi2/ndf<=3\",\n"
              << "  \"evaluation_min_amplitude_mv\": " << options.timing_quality.min_amplitude_mv << ",\n"
              << "  \"evaluation_min_snr\": " << options.timing_quality.min_snr << ",\n"
+             << "  \"evaluation_min_valid\": " << options.timing_quality.min_valid << ",\n"
+             << "  \"performance_valid_definition\": \"common valid shot count >= evaluation_min_valid; raw summary statistics retained for diagnostics\",\n"
              << "  \"time_reference\": \"original per-shot trigger axis; no position/channel offset subtraction\",\n"
              << "  \"hist_range_ps\": [" << options.histogram_min_ps << ", " << options.histogram_max_ps << "],\n"
              << "  \"hist_bins\": " << options.histogram_bins << ",\n";
@@ -159,6 +185,20 @@ std::string ResultWriter::WriteConditions(const AnalysisOptions& options, Analys
 void ResultWriter::Finish(){
     Require(!finished_, "Results already committed");
     Require(std::filesystem::is_regular_file(Path("conditions.json")), "Analysis conditions were not saved");
+    // Use argv rather than a shell: spaces and quotes in output paths are literal.
+    // This is common to every C++ analysis; documentation must succeed before COMPLETE.
+    std::string script = std::string(TCTSCAN_PROJECT_ROOT) + "/tools/plot_descriptions.py";
+    std::string directory = working_directory_.string();
+    char python[] = "python3";
+    char* arguments[] = {python, script.data(), directory.data(), nullptr};
+    pid_t child;
+    Require(posix_spawnp(&child, python, nullptr, nullptr, arguments, environ) == 0,
+            "Cannot start graph description writer");
+    int status = 0;
+    pid_t waited;
+    do{waited = waitpid(child, &status, 0);}while(waited < 0 && errno == EINTR);
+    Require(waited == child && WIFEXITED(status) && WEXITSTATUS(status) == 0,
+            "Graph description writer failed; register every output graph before completing the analysis");
     std::ofstream complete(Path("COMPLETE"));
     complete << "Analysis completed\n";
     CloseOutput(complete);
@@ -237,6 +277,22 @@ void WriteAmplitudeCsv(const ScanResult& run, const fs::path& target){
     Require(bool(csv), "Amplitudes CSV write failed");
 }
 
+void WriteScanVoltageSummaryCsv(const ScanResult& run, const fs::path& target){
+    std::ofstream csv(target);
+    Require(bool(csv), "Cannot create position voltage CSV");
+    csv << std::setprecision(17);
+    csv << "event_number,x_um,y_um,z_um,scan_axis,position_um,leading_channel,subleading_channel,total_amplitude_mV,leading_subleading_amplitude_mV,leading_tie,subleading_tie,n_used,segments,any_clipped,any_peak_at_window_edge,any_negative_amplitude\n";
+    for(const auto& p: run.points){
+        const auto& a = p.ranked;
+        csv << p.point.event_number << ',' << p.point.position.x_um << ',' << p.point.position.y_um << ','
+            << p.point.position.z_um << ',' << run.axis << ',' << ScanCoordinate(p.point.position, run.axis) << ','
+            << a.order[0] + 1 << ',' << a.order[1] + 1 << ',' << a.total_mv << ',' << a.top2_mv << ','
+            << a.leading_tie << ',' << a.subleading_tie << ',' << run.segments.size() << ','
+            << CsvQuote(SelectionText(run.segments)) << ',' << p.any_clipped << ',' << p.any_edge << ',' << p.any_negative << '\n';
+    }
+    CloseOutput(csv);
+}
+
 void WriteXYCsv(const ScanResult& r, const fs::path& output_directory){
     std::ofstream ch(output_directory / "channel_values.csv"), pos(output_directory / "position_values.csv");
     ch << std::setprecision(17);
@@ -268,7 +324,7 @@ void WriteXYCsv(const ScanResult& r, const fs::path& output_directory){
 
 void WriteTimingHeaders(std::ostream& rows, std::ostream& summary, std::ostream& failures){
     rows << "run,event_number,segment_number,channel,x_um,y_um,z_um,linear_ok,fit_ok,common,linear_reason,fit_reason,linear_cfd50_ns,template_cfd50_ns,sample_minimum_ns,template_peak_ns,sample_minimum_v,sample_amplitude_mv,sample_baseline_mv,noise_rms_mv,snr,fit_amplitude_v,fit_baseline_v,fit_low_ns,fit_high_ns,n_fit,ndf,sse_v2,residual_rms_v,chi2_ndf,cfd_delta_ps,peak_delta_ps,peak_delta_samples,sampling_phase,minimum_ties,clipped\n";
-    summary << "event_number,channel,n_requested,n_linear_ok,n_fit_ok,n_common,metric,n,mean_ns,stddev_ns\n";
+    summary << "event_number,channel,n_requested,n_linear_ok,n_fit_ok,n_common,metric,n,mean_ns,stddev_ns,performance_valid\n";
     failures << "event_number,channel,method,reason,count\n";
 }
 void WriteTimingRows(std::ostream& o,const std::string& run,const ShotData& shot,
@@ -306,7 +362,8 @@ void WriteTimingSummary(std::ostream& o,std::ostream& failures,long long event,
         for(int i=0;i<6;++i){
             auto s=SummarizeTimes(values[i]);
             o<<event<<','<<ch+1<<','<<groups[ch].rows.size()<<','<<linear<<','<<fit<<','<<common<<','<<names[i]<<','<<s.n<<',';
-            WriteNumber(o,s.mean);o<<',';WriteNumber(o,s.stddev);o<<'\n';
+            WriteNumber(o,s.mean);o<<',';WriteNumber(o,s.stddev);
+            o<<','<<(s.n >= static_cast<size_t>(options.timing_quality.min_valid))<<'\n';
         }
         for(const auto& [reason,n]:lr) failures<<event<<','<<ch+1<<",linear,"<<CsvQuote(reason)<<','<<n<<'\n';
         for(const auto& [reason,n]:fr) failures<<event<<','<<ch+1<<",template,"<<CsvQuote(reason)<<','<<n<<'\n';

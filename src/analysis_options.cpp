@@ -9,11 +9,16 @@
 
 namespace tctscan{
 
+bool IsPropagationAnalysis(AnalysisKind kind){
+    return kind == AnalysisKind::kPropagationXYMaps || kind == AnalysisKind::kPropagationScan;
+}
+
 std::string AnalysisName(AnalysisKind kind){
     if(kind == AnalysisKind::kAverageWaveforms) return "average_waveforms";
     if(kind == AnalysisKind::kScanAmplitude) return "scan_amplitude";
     if(kind == AnalysisKind::kScanXYMaps) return "scan_xy_maps";
     if(kind == AnalysisKind::kPropagationXYMaps) return "propagation_xy_maps";
+    if(kind == AnalysisKind::kPropagationScan) return "propagation_scan";
     return "peak_timing";
 }
 
@@ -27,12 +32,12 @@ void PrintAnalysisHelp(const char* program, AnalysisKind kind){
     if(kind == AnalysisKind::kAverageWaveforms || kind == AnalysisKind::kPeakTiming){
         std::cout << "  --events IDS            Required measurement point IDs\n";
     }
-    if(kind != AnalysisKind::kPeakTiming && kind != AnalysisKind::kPropagationXYMaps){
+    if(kind != AnalysisKind::kPeakTiming && !IsPropagationAnalysis(kind)){
         std::cout << "  --alignment MODE        trigger (default) or sample-index\n";
     }
     if(kind != AnalysisKind::kAverageWaveforms){
-        std::cout << "  --baseline-window-ns L:U Default 48:51 ns\n"
-                  << "  --signal-window-ns L:U   Default 51.5:56.5 ns\n";
+        std::cout << "  --baseline-window-ns L:U Default " << quality_defaults::kBaselineBeginNs << ":" << quality_defaults::kBaselineEndNs << " ns\n"
+                  << "  --signal-window-ns L:U   Default " << quality_defaults::kSignalBeginNs << ":" << quality_defaults::kSignalEndNs << " ns\n";
     }
     if(kind == AnalysisKind::kPeakTiming){
         std::cout << "  --channels IDS          Channels 1..4 (default: all)\n"
@@ -46,15 +51,16 @@ void PrintAnalysisHelp(const char* program, AnalysisKind kind){
                   << "  --template-max-count N  Default 2000 per channel\n"
                   << "  --template-per-position N Default 100 per channel\n"
                   << "  --template-seed N       Default 1729\n"
-                  << "  --min-amplitude-mv A    Evaluation minimum, default 8\n"
-                  << "  --min-snr R             Evaluation minimum, default 5\n"
+                  << "  --min-amplitude-mv A    Evaluation minimum, default " << quality_defaults::kMinAmplitudeMv << "\n"
+                  << "  --min-snr R             Evaluation minimum, default " << quality_defaults::kMinSnr << "\n"
+                  << "  --min-valid N           Performance minimum, default " << quality_defaults::kMinValid << "\n"
                   << "Training: all run positions, clean even shots; evaluation: selected odd shots.\n";
     }
-    if(kind == AnalysisKind::kPropagationXYMaps){
+    if(IsPropagationAnalysis(kind)){
         std::cout << "  --cfd-fraction F        Default 0.5; 0 < F < 1\n"
-                  << "  --min-amplitude-mv A    Default 8; nonnegative\n"
-                  << "  --min-snr R             Default 5; nonnegative\n"
-                  << "  --min-valid N           Default 20; positive\n"
+                  << "  --min-amplitude-mv A    Default " << quality_defaults::kMinAmplitudeMv << "; nonnegative\n"
+                  << "  --min-snr R             Default " << quality_defaults::kMinSnr << "; nonnegative\n"
+                  << "  --min-valid N           Default " << quality_defaults::kMinValid << "; positive\n"
                   << "Leading channel: maximum baseline-subtracted amplitude of trigger-aligned mean waveform, fixed per position.\n"
                   << "Delay: individual-shot CFD time relative to laser trigger; no position/channel offset subtraction.\n";
     }
@@ -113,7 +119,7 @@ AnalysisOptions ParseAnalysisOptions(int argc, char* argv[], AnalysisKind kind){
             Require(value == "all" || options.segments.count > 0, "nsegments must be positive");
         }else if(flag == "--alignment"){
             Require(kind != AnalysisKind::kPeakTiming, "Individual-shot timing does not use alignment");
-            Require(kind != AnalysisKind::kPropagationXYMaps || value == "trigger",
+            Require(!IsPropagationAnalysis(kind) || value == "trigger",
                     "Propagation leading-channel selection requires trigger alignment");
             Require(value == "trigger" || value == "sample-index", "Unknown alignment");
             options.average.alignment = value == "trigger" ? Alignment::kTrigger : Alignment::kSampleIndex;
@@ -124,13 +130,13 @@ AnalysisOptions ParseAnalysisOptions(int argc, char* argv[], AnalysisKind kind){
             }else{
                 options.feature.signal = ParseTimeWindow(value);
             }
-        }else if(kind == AnalysisKind::kPropagationXYMaps && flag == "--cfd-fraction"){
+        }else if(IsPropagationAnalysis(kind) && flag == "--cfd-fraction"){
             options.propagation.cfd_fraction = real(value);
-        }else if(kind == AnalysisKind::kPropagationXYMaps && flag == "--min-amplitude-mv"){
+        }else if(IsPropagationAnalysis(kind) && flag == "--min-amplitude-mv"){
             options.propagation.min_amplitude_mv = real(value);
-        }else if(kind == AnalysisKind::kPropagationXYMaps && flag == "--min-snr"){
+        }else if(IsPropagationAnalysis(kind) && flag == "--min-snr"){
             options.propagation.min_snr = real(value);
-        }else if(kind == AnalysisKind::kPropagationXYMaps && flag == "--min-valid"){
+        }else if(IsPropagationAnalysis(kind) && flag == "--min-valid"){
             options.propagation.min_valid = integer(value);
         }else if(kind == AnalysisKind::kPeakTiming && flag == "--template-input"){
             options.template_input = std::filesystem::absolute(value).lexically_normal();
@@ -150,6 +156,8 @@ AnalysisOptions ParseAnalysisOptions(int argc, char* argv[], AnalysisKind kind){
             options.timing_template.seed=integer(value);
         }else if(kind == AnalysisKind::kPeakTiming && flag == "--min-amplitude-mv"){
             options.timing_quality.min_amplitude_mv=real(value);
+        }else if(kind == AnalysisKind::kPeakTiming && flag == "--min-valid"){
+            options.timing_quality.min_valid = integer(value);
         }else if(kind == AnalysisKind::kPeakTiming && flag == "--min-snr"){
             options.timing_quality.min_snr=real(value);
         }else if(flag == "--tag"){
@@ -188,7 +196,7 @@ AnalysisOptions ParseAnalysisOptions(int argc, char* argv[], AnalysisKind kind){
     if(kind != AnalysisKind::kAverageWaveforms){
         ValidateFeatureCondition(options.feature);
     }
-    if(kind == AnalysisKind::kPropagationXYMaps) ValidatePropagationCondition(options.propagation);
+    if(IsPropagationAnalysis(kind)) ValidatePropagationCondition(options.propagation);
     if(kind == AnalysisKind::kPeakTiming){
         ValidateTemplateCondition(options.timing_template);
         ValidatePropagationCondition(options.timing_quality);

@@ -2,7 +2,9 @@
 
 TRCと測定点CSVをROOTへ変換し、平均波形、1D波高、XYマップ、個別ショットの時刻を解析します。
 
-元のプロジェクトは `../analysis_tctscan_old/` に保存しています。新しい `data/` は実ディレクトリで、既存の各測定ファイル・トレースディレクトリをバックアップ側へのシンボリックリンクで参照します。新しい変換結果は新しい側へ保存できます。`review` は旧検証記録へのリンクです。参照元として `_old` も保持してください。
+解析コード・ROOTデータ・結果・旧検証記録をこのプロジェクト内に統合しています。`data/` と `review/` は実ディレクトリです。旧ソースと仕様書は `review/original_sources/`、旧ガウシアン時刻解析の結果は `results/<Run>/peak_timing/gaussian_legacy/`（100ショット版は `gaussian_legacy_first100/`）に置いています。通常の解析は `bin/` のプログラムを使用してください。
+
+`review/` 内の従来のスクリプト・ログは、旧構成と当時の入力を使った検証記録です。現在のコードの再検証には以下の `make test`、`make regression` などを使用します。統合時のファイル対応とSHA-256は `review/migration_20261203.json` に記録しています。
 
 ## ビルドと検証
 
@@ -14,6 +16,7 @@ make test-template
 ```
 
 `root-config` が示すコンパイラ・C++規格・ROOTライブラリを使用します。ビルドはプロジェクトのルートで行います。
+プロジェクトを移動・改名した場合も `make` を実行してください。出力先の基準パスを更新し、必要なオブジェクトを自動で再ビルドします。
 
 既存の実データ・数値結果との比較は次のコマンドです。
 
@@ -21,9 +24,51 @@ make test-template
 make regression
 ```
 
-`../analysis_tctscan_old` と既存3Runを読み、新しい検証結果を `build/regression_*/` に保存します。要約は `build/regression_report.json`、各コマンドのログは検証ディレクトリに残ります。
+`tests/reference/` の旧数値結果（CSV・ROOT計11ファイル、SHA-256付き）と `data/` の既存3Runを読み、新しい検証結果を `build/regression_*/` に保存します。要約は `build/regression_report.json`、各コマンドのログは検証ディレクトリに残ります。比較用データ以外の旧平均波形・1D波高・XY結果は整理済みで、必要に応じて現行コードで再生成します。
+
+実TRCの再変換比較には、`data/scan_20261021_154341.csv` と同Runの `_2dYX/` 内のTRCも必要です。現在は変換済みROOTだけを置いているため、この比較は `SKIP` と表示し、要約を `passed_with_skips` にします。CSV・TRCを配置すると自動で比較を再開します。
+
+## 共通の品質条件
+
+性能評価の既定値は [`config/analysis_quality.json`](config/analysis_quality.json) に集約しています。
+現在は波高15 mV以上、S/N 5以上、有効数20以上、baseline 48–51 ns、signal 51.5–56.5 nsです。
+C++のCFD・テンプレート時刻評価、Pythonの位置再構成、Charge積分閾値の既定値はこの設定を参照します。
+設定変更後は `make` と `make check-position-resolution` で再ビルドしてください。
+CLIで明示した条件はその実行に限った上書きとして条件JSONに保存します。
+
+全ショットの平均波形・波高マップ・leading ch選択用の平均波形は、品質カット前の選択ショットで計算します。
+性能評価では非clipped・ピークが信号窓端でないことも要求し、各手法が必要とする信号に共通閾値を適用します。
+位置再構成は従来どおりleading信号に波高・S/Nを要求し、重心に含める弱いchには同じ波高カットを追加しません。
+CFD交点、Chargeの積分境界、テンプレートfitのchi2/ndfなどは手法固有の追加条件です。
+テンプレート作成用の200–350 mV・S/N 20は性能評価の閾値とは別の学習条件です。
+条件JSONには共通設定のスナップショットも保存します。詳細と今後の変更ルールは [AGENTS.md](AGENTS.md) を参照してください。
+旧出力の `conditions.json` は当時の条件の記録であり、設定変更だけでは更新されません。
 
 ## 使い方
+
+### 測定ジオメトリの簡易チェック
+
+```bash
+conda activate root_env
+python tools/check_scan_geometry.py
+# 特定のファイルだけ確認する場合
+python tools/check_scan_geometry.py data/scan_20261023_102045.root
+```
+
+引数なしでは `data/*.root` を対象に、`scan_info` の座標だけを読みます。
+各軸の点数・最小値・最大値・範囲（最大−最小）・隣接座標間隔を端末と
+`results/geometry_check/geometry_summary.csv` に出力します。単位はµmです。
+一定でないピッチは全種類を `;` 区切り、固定軸は `fixed` と表示します。
+座標は浮動小数点誤差を避けるため小数点以下6桁に丸めて比較します。
+
+XとYの両方が変化する測定では、実際の測定点のXY投影を
+`<Run>_geometry.png` に保存します。図にはX×Yの点数・範囲・ピッチとZ範囲を記載します。
+Zが変化する場合もXY投影であり、独立した3D格子とは仮定しません。
+`xy_missing_grid_points` はX座標集合×Y座標集合に対する未測定座標数で、
+途中終了や非矩形領域の確認に使えます。未測定座標があるときのピッチは、
+保存された座標の間隔であり、取得時の設定値を保証するものではありません。
+`xy_duplicate_entries` は同一XYへの追加測定数です。`--output-dir` で保存先を変更できます。
+マップは測定点配置の確認用で、信号強度のマップではありません。
 
 平均波形：
 
@@ -52,7 +97,7 @@ leading chのpropagation delayマップ：
 
 ```bash
 ./bin/propagation_xy_maps data/scan_20261021_154341.root \
-    --cfd-fraction 0.5 --min-amplitude-mv 8 --min-snr 5 --min-valid 20 \
+    --cfd-fraction 0.5 --min-amplitude-mv 15 --min-snr 5 --min-valid 20 \
     --tag cfd50
 ```
 
@@ -61,7 +106,7 @@ leading chのpropagation delayマップ：
 トリガーからの到達遅延をpropagation delayとし、基準位置との差やch間の固定遅延補正は行いません。
 既存のamplitudeマップの順位（最小電圧順）とは区別しています。同じamplitudeなら小さいch番号を優先します。
 
-表示値は有効ショットの到達時刻の平均［ns］です。既定の品質条件は振幅8 mV以上・S/N 5以上、
+表示値は有効ショットの到達時刻の平均［ns］です。既定の品質条件は振幅15 mV以上・S/N 5以上、
 clippedでない・ピークが信号窓端でない・CFD交点が存在することです。各閾値とCFD割合は上の引数で変更できます。
 有効ショットが `--min-valid` 未満の位置は灰色で表示します。平均化はtrigger方式に固定します。
 `--segments`、時間窓、`--tag`、`--output-dir` は既存解析と共通です。
@@ -81,6 +126,40 @@ leading chの切替による段差には読み出し系のch間遅延差も含�
 
 既知波形による検証は `make test`、非正方XY入力からCSV・ROOT・PNGまでの独立照合は `make test-propagation` で実行できます。
 
+1Dスキャンのpropagation delay：
+
+```bash
+./bin/propagation_scan data/scan_20261021_164141.root \
+    --segments all --cfd-fraction 0.5 --min-amplitude-mv 15 --min-snr 5 --min-valid 20 \
+    --tag cfd50_1d
+```
+
+XYマップと同じleading chの選択・CFD・品質条件・時間窓を使います。
+スキャン軸は入力の `source_trace_directory` の `1dX` / `1dY` / `1dZ` から判定します。
+出力先は `results/<Run>/propagation_scan/<tag>/` です。CSV3種・`conditions.json`・`COMPLETE` に加え、次を保存します。
+
+- `propagation_delay_vs_voltage.png`：横軸は各位置のleading chの平均波形の信号波高（baseline − minimum）［mV］。
+- `propagation_delay_vs_stage_position.png`：横軸はスキャン軸のステージ位置［µm］。既存の `config/electrodes/<Run>.csv` があれば電極領域も表示し、設定を `electrode_bands.csv` として保存します。
+- `graphs.root`：上の2グラフ（PNGと同じ名前の `TGraphErrors`）と、各leading ch別の `_C1`〜`_C4` 系列。
+
+どちらも各位置につき1点、有効ショットの平均遅延［ns］を描き、縦の誤差棒は標準誤差です。
+leading chごとに色・マーカーを分け、`--min-valid` 未満の位置は描画から除外します。
+有効位置がなくても空のグラフと説明を出力します。`--min-valid 1` で1ショットだけ有効な場合は平均のみを描画し、
+標準誤差はCSVで空欄、ROOTで誤差0（誤差棒なし）とします。横方向の誤差棒は付けません。
+leading chに限定せず、各位置のC1〜C4を独立に解析したグラフも出力します。
+各chに同じ品質条件と `--min-valid` を適用し、各ch自身の信号波高を使用します。
+いずれも位置・chごとの平均遅延＋標準誤差で、4chを色・マーカーで分けて重ねます。
+
+- `propagation_delay_vs_voltage_all_channels.png`：各chの平均波形の信号波高［mV］に対する遅延。
+- `propagation_delay_vs_stage_position_all_channels.png`：ステージ位置に対する各chの遅延。電極領域も表示。
+- `graphs.root`：同名のグラフと各chの `_C1`〜`_C4` 系列も保存。
+- `all_channels_delay.csv`：全位置・全ショット・4chのCFD時刻と採否・理由。
+- `channel_position_values.csv`：位置・chごとの信号波高、件数、平均・中央値・標準偏差・標準誤差、描画可否 `graph_valid`。
+- `all_channels_failure_counts.csv`：位置・ch別の除外理由と件数。
+
+`position_values.csv` の `map_valid` は1Dでも描画対象を示します（`ix` / `iy` はXY用のため0）。
+`make test-propagation` では1DのX・Y・Z、品質条件による除外、平均・標準誤差、ROOT・PNG出力も検証します。
+
 個別ショットの時刻解析（テンプレートCFD50と線形CFD50の比較）：
 
 ```bash
@@ -99,8 +178,10 @@ leading chの切替による段差には読み出し系のch間遅延差も含�
 `--template-amplitude-mv`、`--template-min-snr`、`--template-min-count`、`--template-max-count`、
 `--template-per-position`、`--template-seed` で設定できます。詳細は `--help` を参照してください。
 
-評価の品質条件は振幅8 mV・S/N 5以上、フィットchi2/ndf ≤3です。作成用の200 mV下限は評価には使いません。
+評価の品質条件は振幅15 mV・S/N 5以上、フィットchi2/ndf ≤3です。作成用の200 mV下限は評価には使いません。
 線形CFD50とフィットCFD50は両方成功した同じショットで比較し、成功率・失敗理由も保存します。
+`summary.csv` の `performance_valid` は共通有効数が `--min-valid`（共通既定20）以上かを示します。
+不足時は診断用の統計値をCSVに残しますが、性能分布図には不足を表示します。
 到達時刻分布とピーク時刻分布は共通の原点だけを引いて表示し、手法間の平均差を保持します。
 CSVの時刻は元のトリガー基準のns、時刻差は列名どおりpsまたはsamplesです。
 分布の標準偏差は同期系の揺らぎを含み、センサー単体の時間分解能ではありません。
@@ -147,7 +228,14 @@ results/scan_20261021_154341/
 ```
 
 - 平均波形は測定点別のPNG・CSVと、全選択点をまとめた `averages.root` を出力します。
-- 1D波高は `amplitudes.csv` と位置に対する4chのグラフを出力します。
+- 1D波高は `amplitudes.csv`（従来の4ch）と `position_values.csv`（位置ごとの合計値・leading/subleading ch）を出力します。位置に対するグラフは4ch・Total Voltage・Leading + subleading Voltageの6系列です。
+- Total Voltageは各chの `baseline - minimum` の和です。Leading + subleading Voltageは、平均波形の最小電圧順で選ぶ2chの同じ量の和です。同値では小さいch番号を優先します。
+- 各解析のグラフ・凡例では波高をVoltageと表記します。既存ファイル名・CSV列名・コマンド名は維持します。
+- 1D電圧と位置再構成の標準偏差・RMSは縦軸を0始まりとします。位置再構成の有効率は0〜1、符号を持つバイアスは負側も表示します。
+- 1D位置再構成ではバイアス図に加え、ステージ座標を横軸、イベントごとの再構成座標を縦軸とする散布図を9方法で出力します。各方法の有効イベントと9方法共通の有効イベントを別々に表示します。
+- 位置再構成のVoltage選別閾値とCharge積分閾値は、ともに既定値15 mVです（`--min-amplitude-mv 15 --threshold-mv 15`）。
+- 1Dグラフには `config/electrodes/<Run>.csv` の電極領域を色帯で表示します。Yスキャン（`scan_20261022_112522`）は中央4電極をC4・C3・C2・C1、両端を灰色のGNDとして識別します。位置分解能の標準偏差図は0〜100 µmに固定します。
+- common_9の1D分解能・バイアス・再構成位置散布図には、ch数ごとにVoltage・Voltage²・Chargeを重ねる図と、手法ごとに2・3・4chを重ねる図を追加します。いずれも電極の色帯を表示します。
 - XY解析はチャンネル別・位置別CSV、11個のTH2Dを含むROOT、7枚のPNGを出力します。
 - 時刻解析は `peak_timing.csv`、`summary.csv`、`failure_counts.csv` を出力します。
 - `templates/` にテンプレートと格子CSV、`template_selection.csv` にラン全体の候補選別件数、`template_uses.csv` に選択候補の全更新履歴を保存します。
@@ -186,3 +274,55 @@ python3 tools/vertical_gain_check.py data/scan_20261021_154341_2dYX/C1--scan--00
 `make check-template-fit` 後、`./build/check_initial_fit INPUT.root` で、更新前の初期テンプレートに対する
 全選択候補のχ²分布と、χ²区間ごとの代表波形・フィット・残差を保存します。
 χ²>3の波形も表示し、通常解析の閾値は変更しません。詳しくは `checks/template_fit/README.md` を参照してください。
+
+
+11/30 hemtg
+・2dで、各ピクセルでの再構成で2000セグメント中どれくらいが再構成できて残っているのか
+・アンプ→電圧
+・各軸のラベル
+・テンプレートフィットはいらない
+・ステージの移動方向を元にして、座標と対応
+・再構成位置のずれはスキャッターでみたい
+・9条件での比較
+・total chargeないし電圧の位置依存性　遠方では電荷の欠損が生じているのでは？
+・セグメント・ショットといった変な用語は使わない。セグメント→イベント。測定点→サンプル？
+・電圧とcharge、それぞれの再構成で性能差が出るのは、フィットができていない関係？正しくピークのフィットをし、電圧の評価ができれば、chargeと同性能でるかも
+
+・timingも位置再構成に使えるかも。
+・（total電圧減少も位置再構成に使える？）
+
+## 2Dへの現行解析の展開（テンプレート解析は凍結）
+
+```bash
+conda activate root_env
+make -j2 bin/propagation_xy_maps bin/scan_xy_maps check-position-resolution
+python tools/analyze_xy.py data/scan_20261021_154341.root --tag shared_quality15_xy_20261205
+```
+
+全イベント・共通品質条件で、Runごとの電極検出、9方法の位置再構成、全ch独立のCFD遅延を実行します。
+電極は100 µm角・500 µmピッチで、候補数や配置を2×2に限定せず、未読み出しの候補も残します。
+固定のRun別座標は使いません。ch対応が曖昧なら再構成だけ止め、診断・CFD・波高結果を保存します。
+stage X/Y対再構成座標・遅延のイベント分布は2Dヒストグラム、1Dの重ね書き相当はX/Y射影グラフとします。
+射影は最低有効数を満たす位置別統計の等重み平均です。9条件のXYマップも別途出力します。
+位置軸のあるPNGとROOTイベントヒストグラムには、そのRunで判定した電極領域を表示します。
+既存のテンプレート解析コード・過去の解析結果は変更せず、新しいtagに保存します。
+詳細・出力・判定条件は [checks/position_resolution/README.md](checks/position_resolution/README.md#現行の2d解析テンプレート解析は凍結) を参照してください。
+
+## グラフの説明書（全解析共通）
+
+各解析結果に `PLOTS.md`（日本語）と `plot_descriptions.json` を同時出力します。
+図の実ファイルごとに、何を示すか、軸・単位・色、Fillする変数／描画する値、
+1イベントと1点の関係、集計・射影・品質条件、参照CSVと対応ROOTオブジェクトを説明します。
+C++は共通の `ResultWriter::Finish()`、Pythonは `tools/plot_descriptions.py` を使い、
+説明を出力してから完了を確定します。新規図の説明が未登録の場合は正常終了させません。
+登録・更新のルールは [AGENTS.md](AGENTS.md) を参照してください。
+
+既存結果の説明は [results/PLOTS.md](results/PLOTS.md) から一覧できます。
+保存された当時の条件を使用しているため、旧8 mV条件などを現在の15 mVへ読み替えません。
+元の結果を再計算・変更せず、説明だけを追加・更新するコマンドは次のとおりです。
+
+```bash
+python tools/plot_descriptions.py results --backfill
+```
+
+共通出力の検証：`python tests/test_plot_descriptions.py`。

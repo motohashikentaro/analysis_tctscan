@@ -198,6 +198,11 @@ void DrawTimingDistributions(const AnalysisOptions& o,long long event,const std:
                     a.push_back(r.peak_delta_samples);
                 }
             }
+            if(a.size() < static_cast<size_t>(o.timing_quality.min_valid)){
+                TimingLabel(.88, "Insufficient valid shots for performance: " + std::to_string(a.size()) +
+                    "/" + std::to_string(o.timing_quality.min_valid));
+                continue;
+            }
             auto sa=SummarizeTimes(a),sb=SummarizeTimes(b);
             double origin=kind<2 && !a.empty()?sa.mean:0;
             double lo=kind==4?-5:o.histogram_min_ps,hi=kind==4?5:o.histogram_max_ps;
@@ -239,8 +244,8 @@ void DrawTimingDistributions(const AnalysisOptions& o,long long event,const std:
                 double y=kind==2?r.residual_rms_v*1e3:kind==3?r.chi2_ndf:(r.toa_ns-r.linear.delay_ns)*1e3;
                 if(std::isfinite(x)&&std::isfinite(y))g->SetPoint(g->GetN(),x,y);
             }
-            g->SetTitle(kind==0?";Sample amplitude [mV];Template - linear CFD50 [ps]":kind==1?";Linear CFD50 sampling phase [0,1);Template - linear CFD50 [ps]":
-                        kind==2?";Sample amplitude [mV];Residual RMS [mV]":";Sample amplitude [mV];chi2/ndf (including rejected fits)");
+            g->SetTitle(kind==0?";Sample Voltage [mV];Template - linear CFD50 [ps]":kind==1?";Linear CFD50 sampling phase [0,1);Template - linear CFD50 [ps]":
+                        kind==2?";Sample Voltage [mV];Residual RMS [mV]":";Sample Voltage [mV];chi2/ndf (including rejected fits)");
             g->SetMarkerStyle(20);g->SetMarkerSize(.5);g->SetMarkerColor(PlotSupporter::ChannelColor(ch));
             if(g->GetN()){g->Draw("AP");PlotSupporter::SetAxesStyle(g->GetXaxis(),g->GetYaxis());}
             TimingLabel(.925,"C"+std::to_string(ch+1)+"; N="+std::to_string(g->GetN()));graphs.push_back(std::move(g));

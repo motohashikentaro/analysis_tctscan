@@ -171,6 +171,12 @@ WaveformFeature ExtractWaveformFeature(const Waveform& waveform, const FeatureCo
 
     WaveformFeature feature;
     feature.baseline_mv = baseline * 1e3;
+    long double noise_ss = 0;
+    for(size_t sample: baseline_indices){
+        double residual = waveform.voltage_v[sample] * 1e3 - feature.baseline_mv;
+        noise_ss += residual * residual;
+    }
+    feature.noise_rms_mv = std::sqrt(static_cast<double>(noise_ss / (baseline_indices.size() - 1)));
     feature.peak_voltage_mv = waveform.voltage_v[peak] * 1e3;
     feature.amplitude_mv = (baseline - waveform.voltage_v[peak]) * 1e3;
     feature.peak_time_ns = waveform.time_s[peak] * 1e9;

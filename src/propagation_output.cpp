@@ -45,12 +45,12 @@ void WritePropagationMaps(const ScanResult& scan, const std::vector<PropagationP
     const std::array<std::string, 10> titles{
         "Mean propagation delay", "Median propagation delay", "Arrival time standard deviation",
         "Standard error of mean arrival time", "Valid shot fraction", "Valid shot count",
-        "Leading channel (maximum amplitude)", "Leading mean-waveform amplitude",
-        "Leading - subleading amplitude", "Valid timing mask"};
+        "Leading channel (maximum Voltage)", "Leading mean-waveform Voltage",
+        "Leading - subleading Voltage", "Valid timing mask"};
     const std::array<std::string, 10> units{
         "Trigger-relative time [ns]", "Trigger-relative time [ns]", "Standard deviation [ps]",
-        "Standard error [ps]", "Valid fraction", "Valid shots", "Channel", "Amplitude [mV]",
-        "Amplitude difference [mV]", "Valid mask"};
+        "Standard error [ps]", "Valid fraction", "Valid shots", "Channel", "Voltage [mV]",
+        "Voltage difference [mV]", "Valid mask"};
     std::vector<std::unique_ptr<TH2D>> maps;
     std::vector<TH2D*> objects;
     for(size_t i=0; i<names.size(); i++){

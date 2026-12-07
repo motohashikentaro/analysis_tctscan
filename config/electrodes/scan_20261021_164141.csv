@@ -1,0 +1,5 @@
+axis,center_um,width_um,role,channel,label
+X,-1530,100,readout,4,C4
+X,-1050,100,readout,3,C3
+X,-550,100,readout,2,C2
+X,-40,100,readout,1,C1

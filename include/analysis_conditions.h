@@ -2,6 +2,7 @@
 #define ANALYSIS_TCTSCAN_ANALYSIS_CONDITIONS_H_
 
 #include <vector>
+#include "quality_defaults.h"
 
 namespace tctscan{
 
@@ -20,15 +21,15 @@ struct TimeWindow{
 };
 
 struct FeatureCondition{
-    TimeWindow baseline{48.0, 51.0};
-    TimeWindow signal{51.5, 56.5};
+    TimeWindow baseline{quality_defaults::kBaselineBeginNs, quality_defaults::kBaselineEndNs};
+    TimeWindow signal{quality_defaults::kSignalBeginNs, quality_defaults::kSignalEndNs};
 };
 
 struct PropagationCondition{
     double cfd_fraction = 0.5;
-    double min_amplitude_mv = 8.0;
-    double min_snr = 5.0;
-    int min_valid = 20;
+    double min_amplitude_mv = quality_defaults::kMinAmplitudeMv;
+    double min_snr = quality_defaults::kMinSnr;
+    int min_valid = quality_defaults::kMinValid;
 };
 
 struct SegmentSelection{

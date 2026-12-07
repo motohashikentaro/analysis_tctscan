@@ -1,4 +1,4 @@
-"""Compare the new applications with archived measurements and numerical results."""
+"""Compare applications with the self-contained legacy numerical references."""
 
 import csv
 import hashlib
@@ -11,9 +11,9 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parent.parent
-OLD = ROOT.parent / "analysis_tctscan_old"
+REFERENCE = ROOT / "tests/reference"
 ARTIFACTS = Path(tempfile.mkdtemp(prefix="regression_", dir=ROOT / "build"))
-REPORT = {"artifacts": str(ARTIFACTS), "checks": []}
+REPORT = {"artifacts": str(ARTIFACTS), "checks": [], "skipped": []}
 
 
 def run(program, run_name, flags, destination, success=True):
@@ -74,13 +74,23 @@ def check_pngs(directory):
 def check_conversion():
     import ROOT as root
 
+    original_run = "scan_20261021_154341"
+    csv_source = ROOT / "data" / (original_run + ".csv")
+    trace_source = ROOT / "data" / (original_run + "_2dYX")
+    required = [csv_source] + [trace_source / f"C{channel}--scan--{event:05d}.trc"
+                              for event in (25, 84) for channel in range(1, 5)]
+    missing = [str(path.relative_to(ROOT)) for path in required if not path.is_file()]
+    if missing:
+        REPORT["skipped"].append({"conversion": "original CSV/TRC inputs unavailable", "missing": missing})
+        print("SKIP real TRC conversion: original CSV/TRC inputs unavailable", flush=True)
+        return
+
     fixture = ARTIFACTS / "conversion"
     fixture.mkdir()
     base = fixture / "scan_fixture"
     traces = fixture / "scan_fixture_2dYX"
     traces.mkdir()
-    original_run = "scan_20261021_154341"
-    with (ROOT / "data" / (original_run + ".csv")).open(newline="") as source:
+    with csv_source.open(newline="") as source:
         table = list(csv.reader(source))
     header = next(row for row in table if row and row[0] == "index")
     wanted = [row for row in table if row and row[0] in {"25", "84"}]
@@ -131,6 +141,9 @@ def check_conversion():
 
 
 def main():
+    for name, expected in json.loads((REFERENCE / "sha256.json").read_text()).items():
+        assert hashlib.sha256((REFERENCE / name).read_bytes()).hexdigest() == expected, name
+
     average_cases = {
         "scan_20261021_154341": [0, 84, 168],
         "scan_20261021_164141": [0, 80, 160],
@@ -140,9 +153,7 @@ def main():
         flags = ["--events", ",".join(map(str, events)), "--segments", "0:1999"]
         run("average_waveforms", run_name, flags, destination)
         for event in events:
-            reference = OLD / "results/average_waveforms" / run_name / "root_style" / f"event_{event:05d}_seg0000_n2000_trigger.csv"
-            if not reference.exists():
-                reference = reference.parent.parent / reference.name
+            reference = REFERENCE / "average_waveforms" / run_name / "root_style" / f"event_{event:05d}_seg0000_n2000_trigger.csv"
             compare_csv(destination / "waveforms" / f"event_{event:05d}.csv", reference,
                         ("event_number", "channel", "sample_index"))
         check_pngs(destination)
@@ -157,8 +168,23 @@ def main():
     for run_name in ("scan_20261021_164141", "scan_20261022_112522"):
         destination = ARTIFACTS / ("amplitude_" + run_name)
         run("scan_amplitude", run_name, windows, destination)
-        compare_csv(destination / "amplitudes.csv", OLD / "results/scan_amplitude" / run_name / "amplitudes.csv",
+        compare_csv(destination / "amplitudes.csv", REFERENCE / "scan_amplitude" / run_name / "amplitudes.csv",
                     ("event_number", "channel"))
+        channels = {}
+        for row in rows(destination / "amplitudes.csv"):
+            channels.setdefault(row["event_number"], []).append(row)
+        summaries = rows(destination / "position_values.csv")
+        assert len(summaries) == len(channels)
+        for row in summaries:
+            values = channels[row["event_number"]]
+            ranked = sorted(values, key=lambda r: (float(r["peak_voltage_mV"]), int(r["channel"])))
+            assert row["leading_channel"] == ranked[0]["channel"]
+            assert row["subleading_channel"] == ranked[1]["channel"]
+            for column, selected in (("total_amplitude_mV", values),
+                                      ("leading_subleading_amplitude_mV", ranked[:2])):
+                assert math.isclose(float(row[column]), sum(float(r["amplitude_mV"]) for r in selected),
+                                    rel_tol=5e-13, abs_tol=1e-12)
+            assert row["position_um"] == ranked[0]["position_um"]
         check_pngs(destination)
         print("PASS amplitude", run_name, flush=True)
 
@@ -166,7 +192,7 @@ def main():
     xy_output = ARTIFACTS / "xy"
     run("scan_xy_maps", xy_run, windows, xy_output)
     for filename, identity in (("channel_values.csv", ("event_number", "channel")), ("position_values.csv", ("event_number",))):
-        compare_csv(xy_output / filename, OLD / "results/scan_xy_maps" / xy_run / filename, identity)
+        compare_csv(xy_output / filename, REFERENCE / "scan_xy_maps" / xy_run / filename, identity)
     check_pngs(xy_output)
     import ROOT as root
     sparse_output = ARTIFACTS / "sparse_sample_index"
@@ -192,7 +218,7 @@ def main():
     input_file.Close()
     check_pngs(sparse_output)
     REPORT["checks"].append({"sparse_sample_index": "independent raw-shot comparison passed"})
-    reference_file = root.TFile.Open(str(OLD / "results/scan_xy_maps" / xy_run / "maps.root"))
+    reference_file = root.TFile.Open(str(REFERENCE / "scan_xy_maps" / xy_run / "maps.root"))
     actual_file = root.TFile.Open(str(xy_output / "maps.root"))
     maps = 0
     for key in reference_file.GetListOfKeys():
@@ -230,9 +256,9 @@ def main():
         run(program, run_name, flags, ARTIFACTS / ("rejected_" + str(index)), success=False)
     REPORT["checks"].append({"rejected_invalid_commands": len(negatives), "overwrite": "refused, saved ROOT unchanged"})
     check_conversion()
-    REPORT["status"] = "passed"
+    REPORT["status"] = "passed_with_skips" if REPORT["skipped"] else "passed"
     (ROOT / "build/regression_report.json").write_text(json.dumps(REPORT, indent=2) + "\n")
-    print("PASS all regression checks; artifacts:", ARTIFACTS, flush=True)
+    print("PASS available regression checks; skipped:", len(REPORT["skipped"]), "; artifacts:", ARTIFACTS, flush=True)
 
 
 if __name__ == "__main__":

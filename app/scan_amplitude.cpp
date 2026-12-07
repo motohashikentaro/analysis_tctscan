@@ -18,8 +18,14 @@ int main(int argc, char* argv[]){
         tctscan::ResultWriter output(options.output);
 
         std::string axis(1, char(std::tolower(static_cast<unsigned char>(result.axis))));
-        tctscan::DrawAmplitudeScan(result, options, output.Path("amplitude_vs_" + axis + ".png"));
+        std::filesystem::path bands = std::filesystem::path(TCTSCAN_PROJECT_ROOT) / "config/electrodes" /
+                                      (options.input.stem().string() + ".csv");
+        if(std::filesystem::is_regular_file(bands)){
+            std::filesystem::copy_file(bands, output.Path("electrode_bands.csv"));
+        }else bands.clear();
+        tctscan::DrawAmplitudeScan(result, options, output.Path("amplitude_vs_" + axis + ".png"), bands);
         tctscan::WriteAmplitudeCsv(result, output.Path("amplitudes.csv"));
+        tctscan::WriteScanVoltageSummaryCsv(result, output.Path("position_values.csv"));
         output.WriteConditions(options, kind, result.source_directory, tctscan::ScanSelections(result));
         output.Finish();
         return 0;

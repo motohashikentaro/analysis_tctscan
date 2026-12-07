@@ -38,22 +38,11 @@ CfdResult AnalyzeCfd(const Waveform& wave, const FeatureCondition& f, const Prop
     }
     r.amplitude_mv = feature.amplitude_mv;
     r.baseline_mv = feature.baseline_mv;
-    // Use the same inclusive baseline sample selection as ExtractWaveformFeature.
-    double first = wave.time_s.front() * 1e9, last = wave.time_s.back() * 1e9;
     double eps = 32 * std::numeric_limits<double>::epsilon() *
-        std::max({1., std::abs(first), std::abs(last), std::abs(f.baseline.begin_ns),
-                  std::abs(f.baseline.end_ns), std::abs(f.signal.begin_ns), std::abs(f.signal.end_ns)});
-    long double ss = 0;
-    size_t count = 0;
-    for(size_t i=0; i<wave.time_s.size(); i++){
-        double t = wave.time_s[i] * 1e9;
-        if(t >= f.baseline.begin_ns - eps && t <= f.baseline.end_ns + eps){
-            double residual = wave.voltage_v[i] * 1e3 - r.baseline_mv;
-            ss += residual * residual;
-            count++;
-        }
-    }
-    r.noise_rms_mv = std::sqrt(static_cast<double>(ss / (count - 1)));
+        std::max({1., std::abs(wave.time_s.front() * 1e9), std::abs(wave.time_s.back() * 1e9),
+                  std::abs(f.baseline.begin_ns), std::abs(f.baseline.end_ns),
+                  std::abs(f.signal.begin_ns), std::abs(f.signal.end_ns)});
+    r.noise_rms_mv = feature.noise_rms_mv;
     if(r.noise_rms_mv > 0) r.snr = r.amplitude_mv / r.noise_rms_mv;
     auto reject = [&](const char* reason){r.reason = reason; return r;};
     if(wave.clipped) return reject("clipped");

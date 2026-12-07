@@ -29,8 +29,49 @@ const std::array<std::string, 11> kMapNames ={
     "leading_amplitude_xy", "subleading_amplitude_xy", "total_amplitude_xy", "leading_subleading_amplitude_xy", "leading_channel_xy", "subleading_channel_xy", "leading_tie_xy", "subleading_tie_xy", "clipped_xy", "peak_at_window_edge_xy", "negative_amplitude_xy"
 };
 const std::array<std::string, 6> kMapTitles ={
-    "Leading amplitude [mV]", "Subleading amplitude [mV]", "Total amplitude [mV]", "Leading + subleading amplitude [mV]", "Leading channel", "Subleading channel"
+    "Leading Voltage [mV]", "Subleading Voltage [mV]", "Total Voltage [mV]", "Leading + subleading Voltage [mV]", "Leading channel", "Subleading channel"
 };
+
+struct ElectrodeBand{
+    char axis;
+    double center_um, width_um;
+    int channel;
+    std::string label;
+};
+
+std::vector<ElectrodeBand> ReadElectrodeBands(const fs::path& path){
+    if(path.empty()) return {};
+    std::ifstream input(path);
+    Require(bool(input), "Cannot open electrode bands: " + path.string());
+    std::string line;
+    std::getline(input, line);
+    line.erase(std::remove(line.begin(), line.end(), '\r'), line.end());
+    Require(line == "axis,center_um,width_um,role,channel,label", "Invalid electrode band CSV header");
+    std::vector<ElectrodeBand> bands;
+    while(std::getline(input, line)){
+        line.erase(std::remove(line.begin(), line.end(), '\r'), line.end());
+        if(line.empty()) continue;
+        std::istringstream row(line);
+        std::array<std::string, 6> cells;
+        for(auto& cell: cells) Require(bool(std::getline(row, cell, ',')), "Invalid electrode band row");
+        auto real = [](const std::string& text){
+            size_t used = 0;
+            double value = std::stod(text, &used);
+            Require(used == text.size() && std::isfinite(value), "Invalid electrode band number");
+            return value;
+        };
+        Require(cells[0].size() == 1 && cells[0].find_first_not_of("XYZ") == std::string::npos,
+                "Invalid electrode band axis");
+        Require(cells[4].size() == 1 && cells[4][0] >= '0' && cells[4][0] <= '4', "Invalid electrode channel");
+        int channel = cells[4][0] - '0';
+        Require((cells[3] == "readout" && channel > 0) || (cells[3] == "ground" && channel == 0),
+                "Invalid electrode role/channel");
+        ElectrodeBand band{cells[0][0], real(cells[1]), real(cells[2]), channel, cells[5]};
+        Require(band.width_um > 0 && !band.label.empty(), "Invalid electrode width/label");
+        bands.push_back(band);
+    }
+    return bands;
+}
 void DrawXYMap(TH2D& h, int kind, const ScanResult& r, double width, double height,
                const std::string& title = "", const std::string& z_title = "", const TH2D* mask = nullptr){
     gPad->SetFillColor(kWhite);
@@ -68,7 +109,7 @@ void DrawXYMap(TH2D& h, int kind, const ScanResult& r, double width, double heig
         axis->SetLabelSize(.04);
         axis->SetNdivisions(510);
     }
-    h.GetZaxis()->SetTitle(z_title.empty() ? (kind < 4 ? "Amplitude [mV]" : "Channel") : z_title.c_str());
+    h.GetZaxis()->SetTitle(z_title.empty() ? (kind < 4 ? "Voltage [mV]" : "Channel") : z_title.c_str());
     if(!title.empty()) h.GetXaxis()->SetNdivisions(503);
     h.GetXaxis()->SetTitleOffset(1.0);
     h.GetYaxis()->SetTitleOffset(1.1);
@@ -112,13 +153,36 @@ void DrawXYHeader(const ScanResult& r, const AnalysisOptions & o){
 
 } // namespace
 
-void DrawAmplitudeScan(const ScanResult& run, const AnalysisOptions & options, const fs::path& target){
+void DrawElectrodeBands(const fs::path& path, char axis,
+                        double xmin, double xmax, double ymin, double ymax){
+    TLatex label;
+    label.SetTextFont(42);
+    label.SetTextSize(.024);
+    label.SetTextAlign(22);
+    for(const auto& band: ReadElectrodeBands(path)){
+        if(band.axis != axis) continue;
+        double left = std::max(xmin, band.center_um - band.width_um/2);
+        double right = std::min(xmax, band.center_um + band.width_um/2);
+        if(left >= right) continue;
+        int color = band.channel ? PlotSupporter::ChannelColor(band.channel - 1) : TColor::GetColor("#777777");
+        TBox box(left, ymin, right, ymax);
+        box.SetFillColorAlpha(color, .12);
+        box.SetLineStyle(0);
+        box.DrawClone();
+        label.SetTextColor(color);
+        label.DrawLatex((left + right)/2, ymax - .04*(ymax - ymin), band.label.c_str());
+    }
+}
+
+void DrawAmplitudeScan(const ScanResult& run, const AnalysisOptions & options, const fs::path& target,
+                       const fs::path& electrode_bands){
     TMultiGraph curves;
-    TLegend legend(0.82, 0.76, 0.95, 0.96);
+    TLegend legend(0.15, 0.66, 0.95, 0.77);
     legend.SetBorderSize(0);
     legend.SetFillStyle(0);
     legend.SetTextFont(42);
-    legend.SetTextSize(0.034);
+    legend.SetTextSize(0.028);
+    legend.SetNColumns(2);
     TCanvas canvas("scan_amplitude_canvas", "", 1200, 800);
     canvas.SetCanvasSize(1200, 800);
     canvas.SetFillColor(kWhite);
@@ -128,38 +192,44 @@ void DrawAmplitudeScan(const ScanResult& run, const AnalysisOptions & options, c
     canvas.SetRightMargin(0.03);
     canvas.SetBottomMargin(0.13);
     canvas.SetTopMargin(0.03);
-    const std::array<int, 4> colors ={
-        TColor::GetColor("#0072B2"), TColor::GetColor("#D55E00"), TColor::GetColor("#009E73"), TColor::GetColor("#CC79A7")
+    const std::array<int, 6> colors ={
+        TColor::GetColor("#0072B2"), TColor::GetColor("#D55E00"), TColor::GetColor("#009E73"), TColor::GetColor("#CC79A7"),
+        TColor::GetColor("#222222"), TColor::GetColor("#E69F00")
     };
-    const int markers[4] ={
-        20, 21, 22, 23
+    const int markers[6] ={
+        20, 21, 22, 23, 24, 25
     };
-    double low = 0, high = 0;
+    const std::array<std::string, 6> names ={
+        "C1", "C2", "C3", "C4", "Total Voltage", "Leading + subleading Voltage"
+    };
+    const std::array<std::string, 6> graph_names ={
+        "amplitude_C1", "amplitude_C2", "amplitude_C3", "amplitude_C4", "total_amplitude", "leading_subleading_amplitude"
+    };
+    double high = 0;
     std::array<size_t, 4> clips{};
     Require(run.points.size() <= INT_MAX, "Too many positions to plot");
-    for(int ch = 0; ch < 4; ++ch){
+    for(int ch = 0; ch < 6; ++ch){
         auto graph = std::make_unique<TGraph>(int(run.points.size()));
-        graph->SetName(("amplitude_C" + std::to_string(ch + 1)).c_str());
+        graph->SetName(graph_names[ch].c_str());
         graph->SetMarkerColor(colors[ch]);
         graph->SetMarkerStyle(markers[ch]);
         graph->SetMarkerSize(0.55);
         for(size_t i = 0; i < run.points.size(); ++i){
             const auto& p = run.points[i];
-            double value = p.features[ch].amplitude_mv;
+            double value = ch < 4 ? p.features[ch].amplitude_mv : ch == 4 ? p.ranked.total_mv : p.ranked.top2_mv;
             graph->SetPoint(int(i), ScanCoordinate({
                 p.point.position.x_um, p.point.position.y_um, p.point.position.z_um
             }, run.axis), value);
-            low = std::min(low, value);
             high = std::max(high, value);
-            clips[ch] += p.n_clipped[ch];
+            if(ch < 4) clips[ch] += p.n_clipped[ch];
         }
-        legend.AddEntry(graph.get(), ("C" + std::to_string(ch + 1)).c_str(), "p");
+        legend.AddEntry(graph.get(), names[ch].c_str(), "p");
         curves.Add(graph.release(), "P");
     }
-    const double span = std::max(high - low, 1e-3);
-    curves.SetMinimum(low - 0.07 * span);
-    curves.SetMaximum(high + 0.60 * span);
-    std::string title = ";" + std::string(1, run.axis) + " position [#mum];Amplitude [mV]";
+    const double span = std::max(high, 1e-3);
+    curves.SetMinimum(0);
+    curves.SetMaximum(high + 0.75 * span);
+    std::string title = ";" + std::string(1, run.axis) + " position [#mum];Voltage [mV]";
     curves.SetTitle(title.c_str());
     curves.Draw("A");
     for(auto* axis :{
@@ -178,6 +248,25 @@ void DrawAmplitudeScan(const ScanResult& run, const AnalysisOptions & options, c
     }, run.axis), ScanCoordinate({
         run.points.back().point.position.x_um, run.points.back().point.position.y_um, run.points.back().point.position.z_um
     }, run.axis));
+    const double xmin = curves.GetXaxis()->GetXmin(), xmax = curves.GetXaxis()->GetXmax();
+    TLatex band_label;
+    band_label.SetTextFont(42);
+    band_label.SetTextSize(.024);
+    band_label.SetTextAlign(22);
+    for(const auto& band: ReadElectrodeBands(electrode_bands)){
+        if(band.axis != run.axis) continue;
+        const double left = std::max(xmin, band.center_um - band.width_um/2);
+        const double right = std::min(xmax, band.center_um + band.width_um/2);
+        if(left >= right) continue;
+        int color = band.channel ? colors[band.channel-1] : TColor::GetColor("#777777");
+        TBox box(left, 0, right, high + .03*span);
+        box.SetFillColorAlpha(color, .16);
+        box.SetLineStyle(0);
+        box.DrawClone();
+        band_label.SetTextColor(color);
+        band_label.DrawLatex((left+right)/2, high + .07*span, band.label.c_str());
+    }
+    curves.Draw("P");
     TLatex label;
     label.SetNDC();
     label.SetTextFont(42);

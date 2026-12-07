@@ -9,6 +9,7 @@ namespace tctscan{
 struct WaveformFeature{
     double amplitude_mv = 0.0;
     double baseline_mv = 0.0;
+    double noise_rms_mv = 0.0;
     double peak_voltage_mv = 0.0;
     double peak_time_ns = 0.0;
     size_t n_baseline_samples = 0;

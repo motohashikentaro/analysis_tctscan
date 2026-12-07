@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "min_amplitude_mv": 15.0,
+  "min_snr": 5.0,
+  "min_valid": 20,
+  "baseline_window_ns": [48.0, 51.0],
+  "signal_window_ns": [51.5, 56.5]
+}

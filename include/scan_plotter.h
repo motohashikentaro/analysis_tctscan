@@ -9,9 +9,13 @@
 
 namespace tctscan{
 
+void DrawElectrodeBands(const std::filesystem::path& path, char axis,
+                        double xmin, double xmax, double ymin, double ymax);
+
 using XYMaps = std::array<std::unique_ptr<TH2D>, 11>;
 
-void DrawAmplitudeScan(const ScanResult& result, const AnalysisOptions& options, const std::filesystem::path& output_path);
+void DrawAmplitudeScan(const ScanResult& result, const AnalysisOptions& options, const std::filesystem::path& output_path,
+                       const std::filesystem::path& electrode_bands = {});
 XYMaps MakeXYMaps(const ScanResult& result);
 void DrawXYMaps(XYMaps& maps, const ScanResult& result, const AnalysisOptions& options,
                 const std::filesystem::path& output_directory);
