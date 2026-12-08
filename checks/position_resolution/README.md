@@ -22,7 +22,9 @@ python checks/position_resolution/check_position.py data/scan_20261021_154341.ro
 1D/2Dの判別には実際のX/Y座標の変化を使います。Z追従は許容します。
 
 既定値の定義元は共通設定 `config/analysis_quality.json` です。
-Voltage選別の `--min-amplitude-mv` とCharge積分の `--threshold-mv` は、ともに既定値15 mVです。
+Voltage選別の `--min-amplitude-mv` は既定15 mV、Charge積分の `--threshold-mv` は `charge_threshold_mv` に従い既定8 mVです。
+`--min-amplitude-mv 0 --min-snr 0` で位置再構成の波高・S/N選別を無効化できます。
+電極候補の信号検出率には共通の波高・S/N条件を使い、Charge積分閾値から独立させます。
 
 既定の波形窓は既存解析と同じ、baseline 48–51 ns、signal 51.5–56.5 nsです。
 `--baseline-window-ns` と `--signal-window-ns` で変更できます。
@@ -94,13 +96,13 @@ python checks/position_resolution/check_position.py INPUT.root \
 ### chargeの暫定定義
 
 負パルスを `s(t)=baseline−V(t)` として正向きに扱い、
-各ショット・各chのbaseline−15 mV（`--threshold-mv 15`）を使います。
+各ショット・各chのbaseline−8 mV（`--threshold-mv 8`）を使います。
 主ピークを挟む最寄りの前後の交点を、隣接サンプル間の線形補間で求めます。
 左交点はbaseline窓終了以降、右交点はsignal窓終了以前に必要です。
 ノイズで閾値を下回る切れ目があれば、主ピークを含む連続した部分だけを使います。
 
 ```text
-Q = 閾値より上の積分 + 15 mV × (右交点時刻 − 左交点時刻)
+Q = 閾値より上の積分 + 8 mV × (右交点時刻 − 左交点時刻)
 ```
 
 内部は実サンプルの超過電圧をdt付きで足し上げ、内部両端の半サンプル分を調整し、
@@ -112,7 +114,7 @@ Q = 閾値より上の積分 + 15 mV × (右交点時刻 − 左交点時刻)
 
 Qの単位はmV nsです。共通の電圧→電荷換算係数は重心で相殺されるため適用しません。
 ch間のゲイン補正は未実装です。読み出し系の相対ゲインが同じか確認が必要です。
-15 mV以下のchはQ=0とし、失敗とは区別します。15 mVを超えて交点が得られない場合は失敗です。
+8 mV以下のchはQ=0とし、失敗とは区別します。8 mVを超えて交点が得られない場合は失敗です。
 選んだch数と、実際に正の重みを持つch数を両方保存します。
 
 ### 品質と統計
@@ -282,3 +284,22 @@ Voltage・Voltage²・Chargeを固定ch数で重ねる図と、2・3・4chを固
 
 検証：`make test-xy`。完了した実データ出力の独立照合は
 `python tests/verify_xy_outputs.py results/<Run>/xy_analysis/<tag>` です。
+
+## Charge 8 mV・信号選別なし・PNGのみ（2026-12-08）
+
+`--png-only` では中間CSV・ROOTなどをシステム一時領域に作り、終了時に削除します。
+保存先はPNGだけです。実行条件と各図の説明はPNGの `conditions` / `plot_description`
+iTXtメタデータに保存します。通常出力モードのJSON・PLOTS.mdは従来どおりです。
+波高・S/N選別を外しても、非clipped・窓端ピーク除外・有効な重みとCharge交点の条件、
+図の最低有効数20件は維持します。既存Runの同じ座標を使用します。
+
+```bash
+python checks/position_resolution/check_position.py data/scan_20261022_112522.root \
+  --pixels results/scan_20261022_112522/position_resolution_check/all_runs_20261207/pixels_used.csv \
+  --threshold-mv 8 --min-amplitude-mv 0 --min-snr 0 --png-only \
+  --output-dir results/scan_20261022_112522/position_resolution_check/charge8_no_signal_cuts_png_20261208
+python checks/position_resolution/check_position.py data/scan_20261023_120009.root \
+  --pixels results/scan_20261023_120009/xy_analysis/all_runs_20261207/position_resolution/pixels_used.csv \
+  --threshold-mv 8 --min-amplitude-mv 0 --min-snr 0 --png-only \
+  --output-dir results/scan_20261023_120009/position_resolution_check/charge8_no_signal_cuts_png_20261208
+```

@@ -7,6 +7,7 @@ import hashlib
 import itertools
 import json
 import math
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -341,7 +342,11 @@ def reconstruct(batch, pixels, min_amplitude, min_snr):
     leader = ranks[:, 0]
     index = np.arange(len(amp))
     peak, nse = amp[index, leader], noise[index, leader]
-    strong = np.isfinite(nse) & (peak >= min_amplitude) & (peak >= min_snr*nse)
+    strong = np.ones(len(amp), dtype=bool)
+    if min_amplitude > 0:
+        strong &= peak >= min_amplitude
+    if min_snr > 0:
+        strong &= np.isfinite(nse) & (peak >= min_snr*nse)
     results = []
     for n, kind in METHODS:
         selected = ranks[:, :n]
@@ -769,18 +774,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="waveform ROOT file")
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--png-only", action="store_true",
+                        help="Save only PNGs with embedded conditions/descriptions; remove temporary intermediates")
     parser.add_argument("--pixels", type=Path, help="CSV: channel,x_um,y_um in STAGE coordinates; omit for geometry inspection only")
     parser.add_argument("--auto-pixels", action="store_true", help="Detect XY electrodes and assign readout channels anew for this run; no stored Run coordinates")
     parser.add_argument("--readout-channels", default="1,2,3,4", help="Channels to locate with --auto-pixels (default 1,2,3,4)")
     parser.add_argument("--segments", help="inclusive selection, e.g. 0:99; default all")
     parser.add_argument("--events", help="inclusive event selection, e.g. 0,10:20")
-    parser.add_argument("--threshold-mv", type=float, default=quality["min_amplitude_mv"],
-                        help="Charge integration and hit threshold in mV (default: shared quality profile)")
+    parser.add_argument("--threshold-mv", type=float, default=quality["charge_threshold_mv"],
+                        help="Charge integration threshold in mV (default: shared charge_threshold_mv)")
     parser.add_argument("--baseline-window-ns", default=":".join(map(str, quality["baseline_window_ns"])))
     parser.add_argument("--signal-window-ns", default=":".join(map(str, quality["signal_window_ns"])))
     parser.add_argument("--min-amplitude-mv", type=float, default=quality["min_amplitude_mv"],
-                        help="Leading Voltage selection threshold in mV (default: shared quality profile)")
-    parser.add_argument("--min-snr", type=float, default=quality["min_snr"])
+                        help="Leading Voltage selection threshold in mV (0 disables; default: shared quality profile)")
+    parser.add_argument("--min-snr", type=float, default=quality["min_snr"], help="Leading S/N cut; 0 disables")
     parser.add_argument("--min-valid", type=int, default=quality["min_valid"])
     parser.add_argument("--pad-size-um", type=float, default=100.)
     parser.add_argument("--pitch-um", type=float, default=500.)
@@ -800,7 +807,10 @@ def main():
         args.max_relative_amplitude = .6 if args.auto_pixels else 0.
     if args.auto_pixels and (args.pad_size_um != 100. or args.pitch_um != 500.):
         parser.error("Automatic geometry requires 100 um squares on 500 um pitch")
-    for k in ("threshold_mv", "min_amplitude_mv", "min_snr", "pad_size_um", "pitch_um"):
+    for k in ("min_amplitude_mv", "min_snr"):
+        if not math.isfinite(getattr(args, k)) or getattr(args, k) < 0:
+            parser.error(f"{k} must be finite and nonnegative (0 disables this cut)")
+    for k in ("threshold_mv", "pad_size_um", "pitch_um"):
         if not math.isfinite(getattr(args, k)) or getattr(args, k) <= 0:
             parser.error(f"{k} must be finite and positive")
     if args.min_valid < 2 or not 0 <= args.max_dark_hit_fraction < 1 or not 0 <= args.max_relative_amplitude < 1:
@@ -814,7 +824,8 @@ def main():
     source_snapshot = fingerprint()
     extractor_snapshot = hashlib.sha256((PROJECT/"build/extract_position_features").read_bytes()).hexdigest()
     # A failed run retains a clearly marked partial directory for diagnosis.
-    work = Path(tempfile.mkdtemp(prefix=f".{output.name}.partial_", dir=output.parent))
+    temporary = tempfile.TemporaryDirectory(prefix="position_png_") if args.png_only else None
+    work = Path(temporary.name) if temporary else Path(tempfile.mkdtemp(prefix=f".{output.name}.partial_", dir=output.parent))
     command = [str(PROJECT/"build/extract_position_features"), str(args.input.absolute()), str(work/"features")]
     for name in ("threshold_mv", "baseline_window_ns", "signal_window_ns", "events", "segments"):
         value = getattr(args, name)
@@ -826,7 +837,7 @@ def main():
     if extraction.get("quality_profile") != quality:
         raise ValueError("Extractor quality profile is stale; run make check-position-resolution")
     features = work/"features/features.csv"
-    points = summarize_points(features, args.threshold_mv, args.min_snr)
+    points = summarize_points(features, quality["min_amplitude_mv"], quality["min_snr"])
     if not points:
         raise ValueError("No measurement points extracted; see extraction.log")
     write_csv(work/"point_features.csv", points)
@@ -859,6 +870,8 @@ def main():
     if bands:
         write_csv(work/"electrode_bands.csv", bands)
     conditions = dict(quality_profile=quality, quality_profile_path="config/analysis_quality.json",
+                      geometry_hit_amplitude_mv=quality["min_amplitude_mv"],
+                      geometry_hit_min_snr=quality["min_snr"],
                       analysis="pixel_position_check", status="evaluated" if summaries else "geometry_only",
                       options={k: str(v.absolute()) if isinstance(v, Path) else v for k, v in vars(args).items()},
                       extraction=json.loads((work/"features/extraction.json").read_text()),
@@ -875,11 +888,33 @@ def main():
                       populations=["method_valid", "common_9"])
     (work/"conditions.json").write_text(json.dumps(conditions, indent=2, allow_nan=False)+"\n")
     from plot_descriptions import write_plot_descriptions
-    write_plot_descriptions(work)
+    descriptions = write_plot_descriptions(work)
     (work/"COMPLETE").write_text(conditions["status"]+"\n")
     if output.exists():
         raise FileExistsError(output)
-    work.rename(output)
+    if args.png_only:
+        from PIL import Image, PngImagePlugin
+        stage = Path(tempfile.mkdtemp(prefix=f".{output.name}.partial_", dir=output.parent))
+        try:
+            for record in descriptions["plots"]:
+                relative = Path(record["file"])
+                if relative.suffix.lower() != ".png":
+                    continue
+                target = stage/relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                metadata = PngImagePlugin.PngInfo()
+                metadata.add_itxt("conditions", json.dumps(conditions, ensure_ascii=False))
+                metadata.add_itxt("plot_description", json.dumps(record, ensure_ascii=False))
+                with Image.open(work/relative) as picture:
+                    picture.save(target, pnginfo=metadata)
+            stage.rename(output)
+        except BaseException:
+            shutil.rmtree(stage)
+            raise
+        finally:
+            temporary.cleanup()
+    else:
+        work.rename(output)
     print(f"Saved {conditions['status']}: {output}")
     print(f"Electrode candidates: {len(candidates)}")
     for warning in geometry["warnings"]:

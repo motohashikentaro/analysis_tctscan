@@ -38,6 +38,15 @@ int main() {
     Near(f.above,72.25,"Triangle area above threshold");
     Near(f.pedestal,25.5,"Rectangular pedestal");
     Near(f.charge,97.75,"Truncated triangle integral");
+    f=position_check::Extract(Triangle(100),condition,quality_defaults::kChargeThresholdMv);
+    const double threshold=quality_defaults::kChargeThresholdMv;
+    Near(f.charge,100*(1-std::pow(threshold/100,2)),"Configured charge threshold integral");
+    for(double amplitude : {7., 8.}) {
+        f=position_check::Extract(Triangle(amplitude,1,0),condition,8);
+        Check(f.charge_status=="below_threshold" && f.charge==0,"8 mV boundary is zero weight");
+    }
+    f=position_check::Extract(Triangle(9),condition,8);
+    Check(f.charge_status=="ok" && f.charge>0,"Above 8 mV has positive charge");
     // Off-sample crossings, a single above-threshold sample, and baseline offset.
     f=position_check::Extract(Triangle(75,.1),condition,20);
     Near(f.left,53-.1*(1-20./75),"Fractional left crossing");

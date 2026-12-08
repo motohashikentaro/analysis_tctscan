@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
         }
         Require(argc>=3,"Expected INPUT.root OUTPUT_DIR");
         FeatureCondition condition; SegmentSelection segments; std::vector<long long> events;
-        double threshold=quality_defaults::kMinAmplitudeMv;
+        double threshold=quality_defaults::kChargeThresholdMv;
         std::set<std::string> seen;
         for(int i=3; i<argc; ++i) {
             std::string flag=argv[i];

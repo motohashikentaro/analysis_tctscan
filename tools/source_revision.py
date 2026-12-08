@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 root = Path(__file__).resolve().parent.parent
-paths = [root / "Makefile", Path(__file__).resolve(), root / "tools/analysis_quality.py", root / "tools/plot_descriptions.py"]
+paths = [root / "Makefile", Path(__file__).resolve(), root / "tools/analysis_quality.py", root / "tools/plot_descriptions.py", root / "tools/feature_build_info.py"]
 for directory in ("include", "src", "app"):
     paths.extend(path for path in (root / directory).iterdir() if path.is_file())
 paths.extend((root / "config").rglob("*.csv"))

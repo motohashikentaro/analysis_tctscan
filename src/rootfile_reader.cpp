@@ -12,6 +12,8 @@
 #include <TNamed.h>
 #include <TTree.h>
 #include <TLeaf.h>
+#include <TUUID.h>
+#include <limits>
 
 namespace tctscan{
 namespace{
@@ -121,6 +123,7 @@ void RootfileReader::BindWaveforms(){
     BindBranch(*waveforms_, "nsamples", nsamples_, kNChannels);
     BindBranch(*waveforms_, "dt_s", dt_s_, kNChannels);
     BindBranch(*waveforms_, "t0_s", t0_s_, kNChannels);
+    if(HasTriggerElapsed()) BindBranch(*waveforms_, "trigger_elapsed_s", trigger_elapsed_s_, kNChannels);
     BindBranch(*waveforms_, "x_um", &x_um_);
     BindBranch(*waveforms_, "y_um", &y_um_);
     BindBranch(*waveforms_, "z_um", &z_um_);
@@ -133,28 +136,49 @@ void RootfileReader::BindWaveforms(){
     }
 }
 
+Long64_t RootfileReader::GetEventCount() const{return waveforms_->GetEntries();}
+
+std::string RootfileReader::GetInputUuid() const{return file_->GetUUID().AsString();}
+
+bool RootfileReader::HasTriggerElapsed() const{return waveforms_->GetBranch("trigger_elapsed_s") != nullptr;}
+
+EventData RootfileReader::ReadEventEntry(Long64_t entry){
+    Require(entry >= 0 && entry < GetEventCount(), "Event entry is outside input range");
+    Require(waveforms_->GetEntry(entry) > 0, "Failed reading event");
+    const auto& point = GetScanPoint(event_number_);
+    Require(segment_number_ >= 0 && segment_number_ < point.nsegments, "Invalid event ID in sample");
+    Require(x_um_ == point.position.x_um && y_um_ == point.position.y_um && z_um_ == point.position.z_um,
+            "Coordinates differ between waveforms and scan_info");
+    EventData event;
+    event.sample_id = event_number_;
+    event.event_id = segment_number_;
+    event.position = point.position;
+    for(int ch=0; ch<kNChannels; ch++){
+        Require(voltage_addresses_[ch] == &voltage_v_[ch] && nsamples_[ch] >= 2 &&
+                size_t(nsamples_[ch]) == voltage_v_[ch].size(), "Waveform vector length mismatch");
+        std::vector<double> values(voltage_v_[ch].begin(), voltage_v_[ch].end());
+        event.waveforms[ch] = MakeWaveform(t0_s_[ch], dt_s_[ch], values, clipped_[ch]);
+        event.trigger_elapsed_s[ch] = HasTriggerElapsed() ? trigger_elapsed_s_[ch] : std::numeric_limits<double>::quiet_NaN();
+    }
+    return event;
+}
+
 ShotData RootfileReader::ReadShot(long long event_number, int segment_number){
     const auto& point = GetScanPoint(event_number);
     Require(segment_number >= 0 && segment_number < point.nsegments, "Requested segment does not exist");
     IndexEvents({event_number});
-    Require(waveforms_->GetEntry(entries_.at(event_number)[segment_number]) > 0, "Failed reading selected shot");
-    Require(event_number_ == event_number && segment_number_ == segment_number,
+    const auto event = ReadEventEntry(entries_.at(event_number)[segment_number]);
+    Require(event.sample_id == event_number && event.event_id == segment_number,
             "Indexed waveform identity changed");
-    Require(x_um_ == point.position.x_um && y_um_ == point.position.y_um && z_um_ == point.position.z_um,
-            "Coordinates differ between waveforms and scan_info");
-
     ShotData shot;
-    shot.event_number = event_number;
-    shot.segment_number = segment_number;
-    shot.position = point.position;
-    for(int ch=0; ch<kNChannels; ch++){
-        Require(voltage_addresses_[ch] == &voltage_v_[ch] && nsamples_[ch] >= 2 &&
-                size_t(nsamples_[ch]) == voltage_v_[ch].size(), "Waveform vector length mismatch");
-        Require(std::isfinite(t0_s_[ch]) && std::isfinite(dt_s_[ch]) && dt_s_[ch] > 0.0,
+    shot.event_number = event.sample_id;
+    shot.segment_number = event.event_id;
+    shot.position = event.position;
+    shot.waveforms = event.waveforms;
+    for(const auto& wave: shot.waveforms){
+        Require(std::isfinite(wave.time_s.front()) && std::isfinite(wave.dt_s) && wave.dt_s > 0.0,
                 "Invalid waveform time grid");
-        std::vector<double> values(voltage_v_[ch].begin(), voltage_v_[ch].end());
-        for(double value: values) Require(std::isfinite(value), "Nonfinite voltage sample");
-        shot.waveforms[ch] = MakeWaveform(t0_s_[ch], dt_s_[ch], values, clipped_[ch]);
+        for(double value: wave.voltage_v) Require(std::isfinite(value), "Nonfinite voltage sample");
     }
     return shot;
 }

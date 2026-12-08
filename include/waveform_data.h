@@ -36,6 +36,15 @@ struct ShotData{
     std::array<Waveform, kNChannels> waveforms;
 };
 
+// New interfaces use sample for a measurement position and event for an acquisition.
+struct EventData{
+    long long sample_id = 0;
+    int event_id = 0;
+    ScanPosition position;
+    std::array<Waveform, kNChannels> waveforms;
+    std::array<double, kNChannels> trigger_elapsed_s;
+};
+
 struct AverageWaveform{
     Waveform waveform;
     double t0_min_s = 0.0;

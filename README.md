@@ -50,6 +50,21 @@ CFD交点、Chargeの積分境界、テンプレートfitのchi2/ndfなどは手
 
 ## 使い方
 
+### 生波形ROOTからfeature ROOTへの抽出
+
+```bash
+conda activate root_env
+make -j2 bin/extract_features
+./bin/extract_features data/scan_20261021_154341.root \
+    data/features/scan_20261021_154341.features.root
+make test-features
+```
+
+1サンプル（測定点）の各イベントを、1エントリー＝1イベント・ch別4要素配列の`features` TTreeへ保存します。
+波高・S/Nなどによる採用判定を含めず、8 mVのCharge、8 mV／波高50%のToT、CFD50などを計算します。
+抽出条件と入力・コードの識別情報はROOT内のJSONに保存します。既存ファイルは上書きしません。
+枝一覧・計算定義・確認用の一部抽出は [feature ROOT仕様](docs/feature_root.md) を参照してください。
+
 ### 測定ジオメトリの簡易チェック
 
 ```bash
@@ -88,6 +103,59 @@ Zが変化する場合もXY投影であり、独立した3D格子とは仮定し
     --baseline-window-ns 48:51 --signal-window-ns 51.5:56.5 \
     --tag standard
 ```
+
+threshold確認用のショット別Voltage・Chargeヒストグラム（既存の全ショット特徴量を使用）：
+
+```bash
+python tools/plot_threshold_histograms.py \
+    results/scan_20261022_112522/position_resolution_check/all_runs_20261207/features/features.csv \
+    results/scan_20261022_112522/threshold_histograms/all_shots_20261208_v2 \
+    --channel 1 --electrodes config/electrodes/scan_20261022_112522.csv
+```
+
+横軸に主目盛・補助目盛を付け、全範囲・低信号域の各ヒストグラムを対数／線形の縦軸で保存します。
+指定chの距離別Voltage・Chargeはイベント数の2D分布と、距離ごとの平均・中央値・16–84百分位を表示します。
+距離は電極中心からの走査軸Yの差（符号付き／絶対値）。絶対距離では同じ距離の両側を合算します。
+Voltageは全有限値、Chargeは既存の積分値（閾値以下のQ=0を含み、定義不能は除外）を使います。
+Charge積分閾値・時間窓は入力の`extraction.json`を参照します。出力先は未作成のディレクトリを指定してください。
+
+1chのVoltage分布を電極間の区間ごとに重ね書きする場合：
+
+```bash
+python tools/plot_electrode_voltage_overlay.py \
+    results/scan_20261022_112522/position_resolution_check/all_runs_20261207/features/features.csv \
+    results/scan_20261022_112522/threshold_histograms/C1_electrode_intervals_20261208 \
+    --channel 1 --electrodes config/electrodes/scan_20261022_112522.csv
+```
+
+電極中心Yを境界とした区間（両端の電極外側も含む）で全ショットを分けます。
+境界上の測定点はYが大きい側の区間に含め、電極上の測定点も残します。
+全範囲・低波高拡大について、生の件数／各区間の全有限件数で面積を1に揃えた確率密度を保存し、
+各図の左右に線形／対数の縦軸を並べます。拡大表示でも規格化の分母は全範囲の件数です。
+
+Charge積分閾値8・10・15 mVの比較（CSVを作らず、結果はPNGのみ）：
+
+```bash
+make build/charge_threshold_histograms
+mkdir -p build/charge_threshold_comparison_20261208
+./build/charge_threshold_histograms data/scan_20261022_112522.root \
+    build/charge_threshold_comparison_20261208/histograms.json
+python tools/plot_charge_threshold_comparison.py \
+    build/charge_threshold_comparison_20261208/histograms.json \
+    results/scan_20261022_112522/threshold_histograms/charge_thresholds_8_10_15_20261208
+```
+
+1回のROOT走査で、共通の`pulse_charge.h`を使用して3閾値のChargeを再計算し、メモリ内で集計します。
+波高・S/Nの性能カットを追加せず、各閾値以下のQ=0を含め、積分不能は除外して件数を凡例に示します。
+全範囲・0–100 mV nsの各図を線形／対数で出力します。結果ディレクトリにはPNGだけを保存し、
+条件・集計JSON・図の説明書は`build/`の監査ディレクトリに保存します（PNGにも説明・条件を埋め込み）。
+出力先のJSONと結果ディレクトリは既存結果を上書きしない新しい名前を指定してください。
+
+1 mVも加える場合は、集計コマンドの末尾に`1 8 10 15`を指定します。
+例えば監査JSONを`build/charge_threshold_comparison_1_8_10_15_20261208/histograms.json`、
+PNG出力先を`results/scan_20261022_112522/threshold_histograms/charge_thresholds_1_8_10_15_20261208`
+とし、親の監査ディレクトリを作成してから同じ2コマンドを実行します。
+従来の8・10・15 mVの色は維持し、1 mVを赤で追加します。
 
 XYマップ：
 
@@ -237,7 +305,7 @@ results/scan_20261021_154341/
 - 各解析のグラフ・凡例では波高をVoltageと表記します。既存ファイル名・CSV列名・コマンド名は維持します。
 - 1D電圧と位置再構成の標準偏差・RMSは縦軸を0始まりとします。位置再構成の有効率は0〜1、符号を持つバイアスは負側も表示します。
 - 1D位置再構成ではバイアス図に加え、ステージ座標を横軸、イベントごとの再構成座標を縦軸とする散布図を9方法で出力します。各方法の有効イベントと9方法共通の有効イベントを別々に表示します。
-- 位置再構成のVoltage選別閾値とCharge積分閾値は、ともに既定値15 mVです（`--min-amplitude-mv 15 --threshold-mv 15`）。
+- 位置再構成のCharge積分閾値は共通JSONの `charge_threshold_mv`（既定8 mV）です。Voltage選別・S/N選別は `--min-amplitude-mv 0 --min-snr 0` で無効化できます。`--png-only` は一時領域の中間CSV・ROOTを処理後に削除し、条件と図説明を埋め込んだPNGだけを保存します。
 - 1Dグラフには `config/electrodes/<Run>.csv` の電極領域を色帯で表示します。Yスキャン（`scan_20261022_112522`）は中央4電極をC4・C3・C2・C1、両端を灰色のGNDとして識別します。位置分解能の標準偏差図は0〜100 µmに固定します。
 - common_9の1D分解能・バイアス・再構成位置散布図には、ch数ごとにVoltage・Voltage²・Chargeを重ねる図と、手法ごとに2・3・4chを重ねる図を追加します。いずれも電極の色帯を表示します。
 - XY解析はチャンネル別・位置別CSV、11個のTH2Dを含むROOT、7枚のPNGを出力します。

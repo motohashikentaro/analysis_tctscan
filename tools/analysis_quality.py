@@ -11,7 +11,7 @@ def load_quality():
     profile = json.loads(PROFILE_PATH.read_text())
     if profile["schema_version"] != 1:
         raise ValueError("Unsupported analysis quality schema")
-    for key in ("min_amplitude_mv", "min_snr"):
+    for key in ("min_amplitude_mv", "min_snr", "charge_threshold_mv"):
         if not math.isfinite(profile[key]) or profile[key] <= 0:
             raise ValueError(f"Invalid {key}")
     if type(profile["min_valid"]) is not int or profile["min_valid"] < 2:
@@ -24,7 +24,7 @@ def load_quality():
 
 def generate_header(target):
     profile = load_quality()
-    values = dict(MinAmplitudeMv=profile["min_amplitude_mv"], MinSnr=profile["min_snr"],
+    values = dict(ChargeThresholdMv=profile["charge_threshold_mv"], MinAmplitudeMv=profile["min_amplitude_mv"], MinSnr=profile["min_snr"],
                   MinValid=profile["min_valid"], BaselineBeginNs=profile["baseline_window_ns"][0],
                   BaselineEndNs=profile["baseline_window_ns"][1], SignalBeginNs=profile["signal_window_ns"][0],
                   SignalEndNs=profile["signal_window_ns"][1])

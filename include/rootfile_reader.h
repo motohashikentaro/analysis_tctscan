@@ -25,6 +25,10 @@ class RootfileReader{
         const std::vector<ScanPoint>& GetScanPoints() const{return points_;}
         const std::string& GetSourceDirectory() const{return source_directory_;}
         const ScanPoint& GetScanPoint(long long event_number) const;
+        Long64_t GetEventCount() const;
+        std::string GetInputUuid() const;
+        bool HasTriggerElapsed() const;
+        EventData ReadEventEntry(Long64_t entry);
         void IndexEvents(const std::vector<long long>& event_numbers);
         ShotData ReadShot(long long event_number, int segment_number);
         std::vector<ShotData> ReadShots(long long event_number, const std::vector<int>& segments);
@@ -45,6 +49,7 @@ class RootfileReader{
         Int_t nsamples_[kNChannels]{};
         Double_t dt_s_[kNChannels]{};
         Double_t t0_s_[kNChannels]{};
+        Double_t trigger_elapsed_s_[kNChannels]{};
         Double_t x_um_ = 0.0;
         Double_t y_um_ = 0.0;
         Double_t z_um_ = 0.0;

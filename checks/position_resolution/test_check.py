@@ -27,6 +27,14 @@ class PositionCheck(unittest.TestCase):
         for result in results:
             self.assertEqual(result["valid"].tolist(), [False, True, True])
 
+    def test_disabled_signal_cuts_accept_weak_noisy_shots(self):
+        batch = dict(amplitude_mv=np.array([[9., 4., 3., 2.]]),
+                     noise_mv=np.full((1, 4), 100.), charge_mv_ns=np.ones((1, 4)),
+                     status=np.full((1, 4), "ok"), charge_status=np.full((1, 4), "ok"))
+        pixels = np.array([[0., 0.], [1., 0.], [0., 1.], [1., 1.]])
+        self.assertTrue(all(r["valid"][0] for r in check.reconstruct(batch, pixels, 0., 0.)))
+        self.assertFalse(any(r["valid"][0] for r in check.reconstruct(batch, pixels, 15., 5.)))
+
     def test_y_scan_has_four_readouts_between_two_grounds(self):
         bands = check.load_electrode_bands("scan_20261022_112522")
         self.assertEqual([b["role"] for b in bands], ["ground"]+["readout"]*4+["ground"])
@@ -216,8 +224,8 @@ class PositionCheck(unittest.TestCase):
         conditions = json.loads((work/"result/conditions.json").read_text())
         self.assertEqual(conditions["quality_profile"], check.load_quality())
         self.assertEqual(conditions["extraction"]["quality_profile"], check.load_quality())
-        self.assertEqual(conditions["extraction"]["threshold_mv"], 15)
-        self.assertEqual(conditions["options"]["threshold_mv"], 15)
+        self.assertEqual(conditions["extraction"]["threshold_mv"], check.load_quality()["charge_threshold_mv"])
+        self.assertEqual(conditions["options"]["threshold_mv"], check.load_quality()["charge_threshold_mv"])
         self.assertEqual(conditions["options"]["min_amplitude_mv"], 15)
         with (work/"result/position_summary.csv").open() as stream:
             summary = list(csv.DictReader(stream))

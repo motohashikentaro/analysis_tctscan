@@ -11,12 +11,12 @@ LDLIBS += $(ROOT_LIBS) -lMinuit2 -lHistPainter
 
 SOURCES := $(wildcard src/*.cpp)
 OBJECTS := $(patsubst src/%.cpp,build/%.o,$(SOURCES))
-APPS := trc_to_root average_waveforms scan_amplitude scan_xy_maps peak_timing propagation_xy_maps propagation_scan
+APPS := trc_to_root average_waveforms scan_amplitude scan_xy_maps peak_timing propagation_xy_maps propagation_scan extract_features
 TARGETS := $(addprefix bin/,$(APPS))
 TEST_SOURCES := $(wildcard tests/test_*.cpp)
 TESTS := $(patsubst tests/%.cpp,build/%,$(TEST_SOURCES))
 
-.PHONY: all test test-propagation test-template test-xy test-plot-descriptions check-template-fit check-position-resolution regression clean FORCE
+.PHONY: all test test-features test-propagation test-template test-xy test-plot-descriptions check-template-fit check-position-resolution regression clean FORCE
 all: $(TARGETS)
 
 build/source_revision.h: FORCE
@@ -32,6 +32,11 @@ $(OBJECTS): build/project_root.h build/quality_defaults.h
 
 build/result_writer.o: build/source_revision.h
 
+build/feature_build_info.h: FORCE
+	python3 tools/feature_build_info.py $@
+
+build/feature_root_writer.o: build/source_revision.h build/feature_build_info.h
+
 build/%.o: src/%.cpp
 	@mkdir -p build
 	$(CXX) $(CPPFLAGS) $(ROOT_CFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
@@ -45,6 +50,10 @@ build/test_%: tests/test_%.cpp $(OBJECTS)
 
 test: $(TESTS)
 	@set -e; for test in $(TESTS); do ./$$test; done
+
+test-features: bin/extract_features build/test_event_features
+	./build/test_event_features
+	python3 tests/test_feature_root.py
 
 regression: all
 	python3 tests/regression.py
@@ -81,6 +90,9 @@ build/extract_position_features: checks/position_resolution/extract_features.cpp
 
 build/test_position_charge: checks/position_resolution/test_charge.cpp checks/position_resolution/pulse_charge.h $(OBJECTS)
 	$(CXX) $(CPPFLAGS) $(ROOT_CFLAGS) $(CXXFLAGS) -MMD -MP -MF build/test_position_charge.d -MT $@ $< $(OBJECTS) -o $@ $(LDLIBS)
+
+build/charge_threshold_histograms: checks/position_resolution/charge_threshold_histograms.cpp checks/position_resolution/pulse_charge.h $(OBJECTS)
+	$(CXX) $(CPPFLAGS) $(ROOT_CFLAGS) $(CXXFLAGS) -MMD -MP -MF build/charge_threshold_histograms.d -MT $@ $< $(OBJECTS) -o $@ $(LDLIBS)
 
 clean:
 	rm -f build/*.o build/*.d build/test_* $(TARGETS)
