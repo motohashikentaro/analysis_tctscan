@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "excluded_runs": {
+    "scan_20261022_170308": {
+      "reason": "ミス測定のため解析対象外（ユーザー指示）",
+      "recorded_date": "2026-12-07"
+    }
+  }
+}

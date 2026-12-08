@@ -1,5 +1,9 @@
 # analysis_tctscan
 
+Runの測定目的・センサー番号・原点の共有関係は [Run台帳](docs/run_catalog.md) を参照してください。
+2026-12-07のユーザー説明に基づき、先行研究、#4/#3センサーの測定群、テスト／ミス測定、T字スキャンを区別して記録しています。
+容量対策でWSLを終了する際の保存済み進捗と再開手順は [ストレージ整理後の再開メモ](docs/restart_after_storage_cleanup.md) に記録しています。
+
 TRCと測定点CSVをROOTへ変換し、平均波形、1D波高、XYマップ、個別ショットの時刻を解析します。
 
 解析コード・ROOTデータ・結果・旧検証記録をこのプロジェクト内に統合しています。`data/` と `review/` は実ディレクトリです。旧ソースと仕様書は `review/original_sources/`、旧ガウシアン時刻解析の結果は `results/<Run>/peak_timing/gaussian_legacy/`（100ショット版は `gaussian_legacy_first100/`）に置いています。通常の解析は `bin/` のプログラムを使用してください。
