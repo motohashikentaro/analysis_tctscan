@@ -1,7 +1,7 @@
 #include "event_features.h"
 #include "propagation_analyzer.h"
 #include "test_support.h"
-#include "../checks/position_resolution/pulse_charge.h"
+#include "support/legacy_pulse_charge.h"
 
 #include <algorithm>
 #include <iostream>

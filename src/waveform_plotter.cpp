@@ -32,7 +32,10 @@ void TimingLabel(double y, const std::string& text, int color = kBlack){
 
 } // namespace
 
-void DrawAverageWaveforms(const AveragedEvent & event, const std::string& run_name, const fs::path& path){
+std::array<double,4> DrawAverageWaveforms(const AveragedEvent & event, const std::string& run_name, const fs::path& path,
+    const std::optional<std::pair<double,double>>& x_range,
+    const std::optional<std::pair<double,double>>& y_range, int selected_channel){
+    Require(selected_channel >= -1 && selected_channel < 4, "Invalid plot channel");
     const auto& p = event.point;
     // Match the visual conventions of analysis_caenv1742's PlotSupporter:
     // white pads, compact margins and in-pad ROOT annotations.
@@ -44,12 +47,12 @@ void DrawAverageWaveforms(const AveragedEvent & event, const std::string& run_na
     canvas.SetCanvasSize(1600, 1200);
     canvas.SetFillColor(kWhite);
     canvas.SetBorderMode(0);
-    canvas.Divide(2, 2, 0.008, 0.008);
+    canvas.Divide(selected_channel < 0 ? 2 : 1, selected_channel < 0 ? 2 : 1, 0.008, 0.008);
     const std::string run_label = "Run: " + run_name;
     std::ostringstream position_label;
     position_label << "(x,y,z) = (" << p.position.x_um << ", " << p.position.y_um << ", " << p.position.z_um << ") #mum";
-    auto segment_label = "Segments: " + SelectionText(event.segments) + "; N = " + std::to_string(event.segments.size());
-    if(segment_label.size() > 58) segment_label = "Selected shots: " + std::to_string(event.segments.size()) + " (IDs in summary)";
+    auto segment_label = "Events: " + SelectionText(event.segments) + "; N = " + std::to_string(event.segments.size());
+    if(segment_label.size() > 58) segment_label = "Selected events: " + std::to_string(event.segments.size()) + " (IDs in conditions)";
     double xmin = std::numeric_limits<double>::infinity(), xmax = - xmin;
     double low = 0, high = 0;
     for(const auto& mean : event.waveforms){
@@ -62,11 +65,14 @@ void DrawAverageWaveforms(const AveragedEvent & event, const std::string& run_na
     // Common voltage scale for C1..C4 at this measurement point.
     // Include zero and reserve the same metadata space on every pad.
     const double span = std::max(high - low, 1e-3);
-    const double ymin = low - 0.10 * span, ymax = high + 0.60 * span;
-    for(int ch = 0; ch < 4; ++ch){
+    const double ymin = y_range ? y_range->first : low - 0.10 * span;
+    const double ymax = y_range ? y_range->second : high + 0.60 * span;
+    if(x_range){xmin=x_range->first; xmax=x_range->second;}
+    for(int panel = 0; panel < (selected_channel < 0 ? 4 : 1); ++panel){
+        const int ch = selected_channel < 0 ? panel : selected_channel;
         const auto& mean = event.waveforms[ch];
         Require(mean.waveform.time_s.size() <= INT_MAX, "Too many plot points");
-        canvas.cd(ch + 1);
+        canvas.cd(panel + 1);
         PlotSupporter::SetPadStyle(gPad);
         auto& graph = graphs[ch];
         graph = std::make_unique<TGraph>(int(mean.waveform.time_s.size()));
@@ -92,20 +98,21 @@ void DrawAverageWaveforms(const AveragedEvent & event, const std::string& run_na
         label.DrawLatex(0.17, 0.925, ("#bf{C" + std::to_string(ch + 1) + "}").c_str());
         label.SetTextColor(kBlack);
         label.SetTextSize(0.033);
-        label.DrawLatex(0.31, 0.925, ("Event: " + std::to_string(p.event_number)).c_str());
+        label.DrawLatex(0.31, 0.925, ("Sample: " + std::to_string(p.event_number)).c_str());
         const double run_size = std::min(0.033, 1.15 / std::max(size_t(1), run_label.size()));
         label.SetTextSize(run_size);
         label.DrawLatex(0.17, 0.875, run_label.c_str());
         label.SetTextSize(0.033);
         label.DrawLatex(0.17, 0.825, position_label.str().c_str());
         label.DrawLatex(0.17, 0.775, segment_label.c_str());
-        const auto clipped_label = "Clipped shots: " + std::to_string(mean.n_clipped) + " / " + std::to_string(mean.n_used);
+        const auto clipped_label = "Clipped events: " + std::to_string(mean.n_clipped) + " / " + std::to_string(mean.n_used);
         label.DrawLatex(0.17, 0.725, clipped_label.c_str());
     }
     canvas.Modified();
     canvas.Update();
     canvas.SaveAs(path.c_str());
     CheckPng(path);
+    return {xmin,xmax,ymin,ymax};
 }
 
 void DrawTimingWaveform(const AnalysisOptions& o,const ScanPoint& point,const ShotData& shot,

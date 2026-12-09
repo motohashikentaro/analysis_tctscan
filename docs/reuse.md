@@ -1,146 +1,68 @@
-# 読み込み・平均波形・特徴量の再利用
+# 構成・API案内
 
-共通処理は `tctscan` 名前空間の関数・クラスとして公開しています。新しい解析は `app/` に追加し、Makefileの `APPS` に実行ファイル名を追加すると、共通実装とリンクできます。
+開発者向けの案内。計算式・母集団・図一覧は[仕様](specs/README.md)、操作は[使い方](feature_analysis.md)を参照する。
 
-## 元波形を読む
+## 実装の分担
 
-```cpp
-#include "rootfile_reader.h"
-#include "analysis_support.h"
-#include "waveform_analyzer.h"
+| 責務 | 主な実装 |
+|---|---|
+| 生波形読込み・平均 | `rootfile_reader`、`waveform_analyzer`。平均の数値処理を維持 |
+| 特徴抽出 | `event_features`、`feature_conditions`、`feature_root_writer`。schema 2を維持 |
+| feature読込み | `tools/feature_reader.py`。型・単位・来歴・ID検査、サンプル単位の読込み |
+| 手法 | `tools/analysis_methods.py`。選別・再構成の関数レジストリ |
+| 条件の組立て | `tools/feature_analysis_conditions.py`、`config/feature_analysis_conditions.json` |
+| 集計 | `tools/feature_analysis.py`。平均・順位・CFD・母集団・残差統計 |
+| 図 | `tools/feature_plots.py`が振分け・一時集計。`feature_voltage_plots`・`feature_timing_plots`・`feature_position_plots`・`feature_distribution_plots`へ分担 |
+| 描画共通 | `tools/feature_plot_support.py`。色・軸・面表示・説明・単独図 |
+| 公開入口・保存 | 7つのfeature解析app→`feature_analysis_bridge`→`tools/analyze_features.py` |
+| 平均波形の入口 | `app/average_waveforms.cpp`、`tools/write_average_report.py`。元波形配列を保存しない |
+| 一括実行・監視 | `tools/analyze_all_runs.py`が各binを呼ぶ。`watch_all_runs.py`は管理状態を読む |
+| 独立照合 | `tests/support/legacy_pulse_charge.h`・`reference_reconstruction.py`。旧計算を本体から分離して保持 |
 
-tctscan::RootfileReader reader(input_path);
+通常解析の旧raw／CSV経路、`xy_analysis`、重複抽出、Charge閾値比較は削除した。
+一度限りの`tools/check_scan_geometry.py`は旧集計・図・CSVを維持した別の補助処理。
 
-const auto& points = reader.GetScanPoints();
-const auto& point = reader.GetScanPoint(84);
-std::vector<int> segments = tctscan::SelectSegments(point.nsegments, {{}, 0, 500});
+## conditionの追加
 
-std::vector<tctscan::ShotData> shots = reader.ReadShots(84, segments);
-tctscan::ShotData one_shot = reader.ReadShot(84, 10);
-```
+選別関数はイベント×4chの採否理由（`ok`が採用）を返す。
+`signal=False`では再構成の弱いchに波高・S/Nの性能カットを課さず、計算状態等を確認する。
+新しい関数を`analysis_methods.py`に定義し、`@register(SELECTIONS, "関数ID")`で登録する。
+設定JSONの`selection`に名前・`function`・`version`・`parameters`を追加すると、`--selection 名前`で選べる。
 
-`event_number` は測定点番号、`segment_number` は0始まりのショット番号です。ROOTのentry番号との対応はReaderが管理します。複数点を使うときは、最初に `reader.IndexEvents({0, 84, 168});` を呼ぶと、一度の索引作成で準備できます。
+再構成関数は`function(data, pixels, selected, **parameters)`の形で、
+`reco`（イベント×2、未知軸NaN）と`reason`（イベントごと）を返す。
+重みを使う手法は`positive_weights`に正の重みのch数も返す。
+`selected`は波高順位の上位n chの0始まりインデックス。
+`@register(RECONSTRUCTIONS, "関数ID")`とJSONの`reconstruction`に登録する。
+`--reconstruction 名前 ...`で選ぶ。登録だけでは`default_reconstruction`の既定3種類を変更しない。
 
-`ReadShot` / `ReadShots` が返す波形は自分のデータを保持します。次の `GetEntry` で内容が入れ替わるROOTバッファへの参照ではありません。
+選別と再構成の組立て時に関数の存在・引数・値を検査し、未知の手法を他手法へ代替しない。
+共通集計が2・3・4chとcondition内commonを作り、描画は同じ結果構造を使用する。
+描画の軸・ビン・dpi等は通常オプションであり、conditionレジストリの手法と区別する。
 
-`shot.waveforms[0]` がC1、`[3]` がC4です。`Waveform` は `time_s`、`voltage_v`、`dt_s`、`clipped` を持ちます。位置は `position.x_um` などで参照します。
+## 入出力の境界
 
-## 平均して特徴量を求める
+feature Readerは入力・識別情報を検査し、イベント配列はサンプル単位で読む。
+一括実行の事前確認はメタデータだけを読み、各appでIDを含む全検査を行う。
+計算中の座標・ヒストグラムはメモリ内だけで使い、ファイルへ保存しない。
+PNG・説明・実効条件・件数・指紋を揃え、作業用ディレクトリからrenameして完了を確定する。
+再開で読むのは同一tagの入力・条件・実装識別と完了記録。過去Resultから解析値を入力しない。
 
-```cpp
-tctscan::AverageCondition average_condition;
-average_condition.alignment = tctscan::Alignment::kTrigger;
+平均の使用数は`validation.json`の`mean_usage`にサンプル・ch・量別の件数として残す。
+分布の計算不能・不採用は`distribution_usage`、領域の件数と境界は`regions`へ保存する。
+人向けの集計とサンプル別件数は`CONDITIONS.md`・`PLOT.md`にも表示する。
+件数のみの記録であり、イベント値や再描画配列は保存しない。
 
-std::array<tctscan::AverageWaveform, tctscan::kNChannels> averages =
-    tctscan::AverageWaveforms(shots, average_condition);
+まとめ図と単独図で共有する補助表示は、`PlotWriter`の`reference_line`・`identity_line`・
+`percentile_band`・`span`・`text`を使う。各メソッドは描画と再描画時の処理を共通に登録する。
+系列の単独図でも補助線・帯・注記・軸の縮尺を保持し、図の説明に補助表示の種類を記録する。
 
-tctscan::FeatureCondition feature_condition;
-feature_condition.baseline = {48.0, 51.0};
-feature_condition.signal = {51.5, 56.5};
+## 保持した既存API
 
-tctscan::WaveformFeature from_average =
-    tctscan::ExtractWaveformFeature(averages[0].waveform, feature_condition);
+生波形は`tctscan::RootfileReader`、平均波形は`AverageWaveforms`で扱う。
+`ShotData`・`ReadShot`などの内部識別子は、凍結手法や入力形式との互換性のため残っている。
+`scan_analyzer`・`result_writer`・旧説明生成の一部も凍結経路の依存として保持している。
+これらを通常feature解析の入口として使用しない。
 
-tctscan::WaveformFeature from_shot =
-    tctscan::ExtractWaveformFeature(one_shot.waveforms[0], feature_condition);
-```
-
-平均化の戻り値には、波形本体、使用数 `n_used`、clipped数 `n_clipped`、入力開始時刻の範囲が含まれます。`ShotData` の集合を渡す版は、測定点が混ざっていないことも検査します。1チャンネルだけの `std::vector<Waveform>` を受け取る版もあります。
-
-`ExtractWaveformFeature` の入力は元波形・平均波形で共通です。戻り値には `amplitude_mv`、`baseline_mv`、`peak_voltage_mv`、`peak_time_ns` と品質フラグが含まれます。
-
-## 平均波形を保存して再利用する
-
-`average_waveforms` は `averages.root` を標準出力します。公開関数で直接保存・読み込みもできます。
-
-```cpp
-#include "rootfile_writer.h"
-
-tctscan::AveragedEvent event;
-event.point = point;
-event.segments = segments;
-event.waveforms = averages;
-std::vector<tctscan::AveragedEvent> events{event};
-tctscan::WriteAverageRootFile(events, source_directory, conditions_json, output_path);
-
-std::vector<tctscan::AveragedEvent> restored_events =
-    tctscan::ReadAverageRootFile(average_root_path);
-
-auto feature = tctscan::ExtractWaveformFeature(restored_events[0].waveforms[0].waveform, feature_condition);
-```
-
-`AveragedEvent` は測定点、使用したショット番号、4chの平均波形をまとめた構造体です。ROOTでは `averages` TTreeに測定点×チャンネルで保存し、時間・電圧はdoubleで保持します。元TRCや全ショットのROOTを再読込せず、保存した平均波形から別の特徴量を求められます。
-
-## TRCと測定点CSVを読む
-
-```cpp
-#include "trc_reader.h"
-#include "scan_csv_reader.h"
-
-tctscan::TraceData trace = tctscan::ReadTrc(trace_path, 1); // C1
-std::vector<tctscan::ScanCsvRow> rows = tctscan::ReadScanCsv(csv_path);
-
-int index = segment * trace.nsamples + sample;
-double voltage_v = trace.raw[index] * trace.gain_v_per_count - trace.vertical_offset_v;
-double time_s = trace.t0_s[segment] + sample * trace.dt_s;
-```
-
-TRCのバイナリ解釈とCSVの列解釈は別の関数です。変換全体は `ConvertScanToRoot` で実行できます。TRCの対応範囲・同期検査は旧実装を引き継いでいます。
-
-## 描画・保存の分担
-
-- `waveform_analyzer`：平均・ベースライン・波高。ROOTファイルを開かず、計算結果を返します。
-- `peak_timing_analyzer`：1波形の最小時刻・フィットと品質判定。
-- `scan_analyzer`：座標の整列、格子、チャンネル順位。
-- `scan_analysis`：Readerと上の計算を組み合わせたスキャン解析。
-- `plot_supporter`：色、余白、軸、文字の共通設定。
-- `waveform_plotter` / `scan_plotter`：計算済みの結果をROOTで描画。
-- `result_writer`：保存先、条件、CSVと正常終了処理。
-
-計算条件は `struct` で受け取ります。計算関数はコマンドライン引数や保存ディレクトリを参照しません。
-
-## テンプレートフィット（2026-11-24）
-
-`template_timing.h` はROOTの読込・描画に依存しないAPIです。負極性の元サンプル波形を入力し、
-`V(t)=b-A*T(t-tau)`、`T` のピーク=1、立ち上がりCFD50=0として扱います。
-
-```cpp
-#include "template_timing.h"
-
-// 既存テンプレートの再利用。元の時間軸を渡し、位置ごとの遅延を引かない。
-auto pulse_template = tctscan::LoadPulseTemplate("templates/C2.template");
-tctscan::PropagationCondition quality; // amplitude >=15 mV, S/N >=5, fraction=0.5
-const auto result = tctscan::FitTemplate(shot.waveforms[1], pulse_template, quality);
-if (result.fit_ok) {
-    double toa_ns = result.toa_ns;             // フィット関数のCFD50
-    double peak_ns = result.peak_time_ns;       // toa + template.peak_time_ns
-    double amplitude_v = result.amplitude_v;
-    (void)toa_ns; (void)peak_ns; (void)amplitude_v;
-}
-```
-
-`FitTemplate` はチャンネルのパルスが同じ形状を持つという仮定でのみ有効です。
-`fit_ok=false` の場合も、最小サンプル、線形CFD、探索できたフィット、残差があれば保持します。
-`high_chi2` の数値を成功値として集計しないでください。`linear.valid` は線形CFDの品質判定です。
-ノイズがゼロの場合はchi2を定義できないため `undefined_noise` として失敗します。
-誤差共分散や時刻の推定誤差は現時点で返しません。サンプル間のノイズ相関を補正していないchi2です。
-
-新規作成は `MakeTemplateCandidate` → `SelectTemplateCandidates` → `BuildPulseTemplate` →
-`SavePulseTemplate` です。`MakeTemplateCandidate` は偶数segmentか、振幅・S/N・飽和・窓・pol2を検査します。
-`SelectTemplateCandidates` は測定点別の候補群をシャッフルし、ラウンドロビンで上限まで採用します。
-メモリを抑えるため、呼出側は各位置の全候補を一様なreservoir samplingで最大100本に絞って渡します。
-`peak_timing` がこのROOT入力からの一連の処理の実行例です。選択をラン全体で確定してから、フィット対象点を絞ります。
-
-`PulseTemplate` は作成条件、入力識別子、チャンネル、各候補のショットID・更新段階・採否を保持します。
-保存形式は `TCTSCAN_TEMPLATE_V1` のテキストです。読込は規格化・格子・ピーク・偶数ショット履歴を検査し、
-外挿は許しません。アプリではさらにROOT内容のMD5・ch・特徴量窓の一致を検査します。
-独自の呼出側でも入力識別子とchの照合は呼出側の責任です。
-
-独立した分解能評価は作成に使わない奇数ショットで行います。API自体は任意のショットをフィットできるため、
-作成ショットを評価へ混ぜない責任は呼出側にあります。偶数ショットに後からフィットした結果を独立評価とは扱いません。
-ラン共通形状が有効かは位置・振幅別の残差・chi2・有効率で確認してください。
-
-初回の残差を調べる場合は `BuildInitialPulseTemplate` を使えます。同じ候補・条件で通常ビルダーのstage=0だけを
-実行し、更新前に返します。通常の `FitTemplate` はhigh_chi2でも求まった数値を保持するため、
-初回分布は `fit_ok` で絞らず `std::isfinite(result.chi2_ndf)` で集め、数値なしの失敗を別集計してください。
-診断用プログラム・出力・検証は `checks/template_fit/README.md` を参照してください。
+`trc_to_root`と変換関連APIは変更していない。
+テンプレートAPI・旧条件は[凍結資料](template_timing_frozen.md)に保持し、feature解析への移行では変更・再実行していない。

@@ -1,88 +1,81 @@
-# feature入力の解析
+# feature解析の使い方
 
-生波形ROOT→feature ROOT→解析の順に実行する。通常解析はfeature schema 2を入力とし、
-生波形・過去のResult・中間のイベントCSVを読まない。図としての平均波形だけは独立した生波形処理を使う。
-テンプレートの抽出conditionは予約中で、この経路はテンプレート作成・fitを行わない。
-将来のconditionでも同じschemaなら同じReaderで読める。
+操作方法の説明。計算・母集団・図一覧は[仕様](specs/README.md)、確認範囲は[検証](validation.md)を参照する。
 
-## 実行
+## 公開入口
+
+`conda activate root_env`でROOT・PyROOT・NumPy・Matplotlibの環境を有効にし、`make -j2`でビルドする。
+
+| 処理 | 入口 |
+|---|---|
+| 特徴抽出 | `bin/extract_features`。[抽出・保存形式](feature_root.md) |
+| 平均波形 | `bin/average_waveforms`。生波形ROOTを入力 |
+| 1D／XY波高・Charge | `bin/scan_amplitude`／`bin/scan_xy_maps` |
+| 1D／XY CFD | `bin/propagation_scan`／`bin/propagation_xy_maps` |
+| 位置再構成 | `bin/position_reconstruction`。入力の形状で1D／XYを判断 |
+| 分布・距離 | `bin/threshold_histograms` |
+| 領域別分布 | `bin/electrode_voltage_overlay` |
+| 一括実行・監視 | `tools/analyze_all_runs.py`／`tools/watch_all_runs.py` |
+
+通常解析はfeature schema 2を入力とする。旧`--legacy-raw`・`--legacy-csv`・`--plot standard`、
+`xy_analysis`・旧checksの入口は廃止した。各appの全指定は`--help`で確認できる。
+
+## 単独実行
 
 ```bash
-conda activate root_env
-make -j2
-bin/extract_features data/scan_20261021_164141.root \
-  data/features/scan_20261021_164141.linear_cfd50_v1.root \
-  --condition linear_cfd50_v1
-python tools/analyze_xy.py \
-  data/features/scan_20261021_164141.linear_cfd50_v1.root \
-  --tag feature_standard --selection signal8 --reconstruction centroid9
+# 平均波形だけは生波形ROOT。サンプル指定必須、イベント省略時は全件。
+bin/average_waveforms RAW.root --samples 0,84,168 --tag TAG
+
+# 入力featureの抽出conditionはROOT内に記録される。
+bin/scan_amplitude FEATURE.root --tag TAG
+bin/scan_xy_maps FEATURE.root --tag TAG
+bin/propagation_scan FEATURE.root --selection amplitude8 --tag TAG
+bin/propagation_xy_maps FEATURE.root --selection amplitude8 --tag TAG
+bin/position_reconstruction FEATURE.root --selection amplitude8 \
+  --reconstruction voltage voltage_squared charge --tag TAG
+
+# 電極設定はconfigを使用し、必要なら明示指定する。
+bin/threshold_histograms FEATURE.root --tag TAG \
+  --electrodes CONFIG.csv --channel 1
+bin/electrode_voltage_overlay FEATURE.root --tag TAG \
+  --electrodes CONFIG.csv --channel 1
 ```
 
-既存の入力・出力は上書きしない。`--samples 0,10:20`はサンプルID、
-`--events 0:99`は各サンプル内のイベントIDで、範囲は両端を含む。
-Run名はfeature内の入力元情報から得る。
+サンプルIDは`--samples`、サンプル内のイベントIDは`--events`で指定する。
+`0,10:20`の範囲は両端を含む。平均波形の全サンプルは`--samples all`を明示する。
+通常feature解析はサンプル・イベント省略時に全件。部分抽出featureは検証用の`--allow-partial-input`が必要。
 
-| 解析単位 | コマンド（FEATUREはfeature ROOT） | 内容 |
-|---|---|---|
-| xy_analysis | `python tools/analyze_xy.py FEATURE --tag TAG` | 波高・時間・位置の統合。1D確認にも使用可能 |
-| scan_amplitude | `bin/scan_amplitude FEATURE --tag TAG` | イベント波高平均と分布 |
-| scan_xy_maps | `bin/scan_xy_maps FEATURE --tag TAG` | イベント波高平均の位置マップ |
-| propagation_scan | `bin/propagation_scan FEATURE --tag TAG` | 各chとleading chのCFD統計・分布 |
-| propagation_xy_maps | `bin/propagation_xy_maps FEATURE --tag TAG` | CFDのXY統計・分布 |
-| position_resolution_check | `python checks/position_resolution/check_position.py FEATURE --tag TAG` | 設定座標による位置再構成・性能統計 |
-| geometry_check | `python tools/check_scan_geometry.py FEATURE --tag TAG` | サンプル位置確認。電極自動判定はしない |
-| threshold_histograms | `python tools/analyze_features.py FEATURE --analysis threshold_histograms --tag TAG` | 波高・Charge・ToT分布 |
+保存先は`results/<Run>/<app>/<tag>/`。`--output-dir PATH`でも指定できる。
+既存出力は上書きしない。feature appの`--resume`は同じ入力・実効条件・コードの完了結果をスキップし、
+未完了結果だけ再実行する。不一致なら別tagを使う。
 
-すべて `python tools/analyze_features.py FEATURE --analysis NAME` でも呼び出せる。
-C++の4つの解析コマンドはfeatureを検出すると新経路へ接続する。既存C++生波形経路は
-旧数値の比較用として残るので、通常解析には必ずfeatureを渡す。
-Pythonの旧生波形経路には `--legacy-raw`、旧CSV診断には `--legacy-csv` を明示する。
-旧実装の削除・文書の全面整理は⑤で行う。
+## 通常の描画オプション
 
-## condition
+| 指定 | 用途 |
+|---|---|
+| `--annotations` | 図下部の詳細注記を表示（既定は非表示）。条件・件数のファイル記録は維持 |
+| `--individual-plots` | まとめ図に加えて系列・パネルごとの単独PNGを生成 |
+| `--x-range LOW:HIGH`／`--y-range LOW:HIGH` | 表示範囲。負値も指定可能 |
+| `--color-range LOW:HIGH` | マップ・イベント密度の色範囲 |
+| `--bins N`／`--dpi N` | イベント密度の分割数（2〜500）、PNG解像度（50〜300） |
+| `--voltage-bin-width W`／`--charge-bin-width W` | 全範囲ヒストグラムのビン幅 |
+| `--voltage-zoom LOW:HIGH`／`--charge-zoom LOW:HIGH` | 拡大ヒストグラムの範囲 |
+| `--voltage-zoom-bin-width W`／`--charge-zoom-bin-width W` | 拡大ヒストグラムのビン幅 |
 
-定義元は `config/feature_analysis_conditions.json`。別のレジストリは `--conditions-file PATH` で指定する。
-値を変えたい場合は名前付きconditionを追加して選ぶ。組み合わせ名を保存先の階層にはしない。
+平均波形は`--x-range`・`--y-range`・`--individual-plots`と`--alignment trigger|sample-index`を使用する。
+描画を名前付きconditionへ分離しない。実効範囲・ビン幅は記録に残る。図を描き直すときは解析を再実行する。
 
-| 分類 | CLI | 同梱condition |
-|---|---|---|
-| 採用条件 | --selection | signal8: 波高≥8 mV、S/N≥5、非clipped・窓端ピークでない。amplitude8: S/Nカットなし。all_events: 信号・clipped・窓端カットなし |
-| 再構成 | --reconstruction | centroid9: 2・3・4ch×波高・波高二乗・Charge。centroid2: 2chの3手法 |
-| 統計 | --statistics | standard: 最低有効数20 |
-| 描画 | --plot | standard: 100 bins、130 dpi |
+## 条件と電極設定
 
-波高・ヒストグラム単独解析のselection省略時はall_events。時間・位置・統合解析はsignal8。
-すべて実行時に明示選択でき、名前と実効値を保存する。
-旧 `config/analysis_quality.json` の15 mVは旧経路の比較用既定値で、新解析の採用閾値ではない。
-抽出窓・CFD比率・Charge定義はfeatureの属性であり、後段のconditionで変更したことにはできない。
-all_eventsでも計算不能な値は利用しない。fitのχ²上限はselectionのmax_fit_chi2_ndf（既定null）で指定する。
-fitが適用なしの線形featureにfitの採用条件を要求すれば、その条件を満たすイベントはない。
+[condition仕様](specs/conditions.md)に従い、各appの既定値か別の名前付き処理を選ぶ。
+選別は`all_events`／`amplitude8`、再構成は既定3種類。登録は`config/feature_analysis_conditions.json`、
+別ファイルは`--conditions-file PATH`で指定する。関数追加は[構成・API案内](reuse.md)を参照する。
+抽出条件を後段の指定で変更したことにはしない。
 
-## 計算と母集団
-
-- サンプル・chごとに、計算成立かつ有限な全イベント波高を算術平均する。
-  clipped・窓端・波高・S/Nの解析カットはこの平均に適用しない。計算不能値の有効数は別途数える。
-- leading chは上記平均が最大のchとしてサンプルごとに固定する。同値は小さいch番号。
-  全chの平均が未定義ならleadingも未定義。品質カット後に別chへ置き換えない。
-- 各chのCFDにはch独立の採用条件を適用。S/Nは有限なnoiseに対してheight≥min_snr×noise。
-  正の波高・noise=0は既存定義同様に通り、保存されたS/NのNaNを0と扱わない。
-- 位置再構成はイベントごとに波高順の上位chを選ぶ。波高・S/Nカットはイベントのleading chに適用し、
-  弱いchには追加しない。選択chの計算状態・clipped・窓端等と、重みの成立は確認する。
-  波高二乗でも負の波高を正の重みに読み替えない。Charge閾値以下の0は重み0として保持する。
-- 方法別の有効母集団と、選んだ全手法に共通な母集団を分ける。common_validは
-  centroid9なら9手法共通、centroid2なら3手法共通を意味する。
-- stddevはN−1の標本標準偏差、stderrはstddev/√N、RMSは二乗平均平方根。
-  residualは再構成−stage、biasはresidualの平均。min_validはサンプルごとに適用する。
-- 固定stage座標への射影は、サンプル別統計値の等重み平均。イベント数で重み付けせず、
-  位置間の遅延・biasを全イベントの幅へ混ぜない。寄与サンプル0なら欠測。
-- XY位置と1DのX/Y/Z走査を扱う。Zだけが変化するときは波高・時間の横軸をZにする。
-  XY焦点のZ追従はXY表示のまま扱う。位置再構成の未知軸は0で補わず欠測とする。
-
-## 電極設定
-
-既定は `config/electrodes/<Run>.json`、なければ同名のCSV。既存1Dの帯CSV（axis・center_um・channel等）を使える。
-両方ある場合はJSONを使用し、実際の参照元を条件に記録する。
-`--geometry CONFIG.json` またはCSVでも指定できる。JSONの書式例：
+電極は`config/electrodes/<Run>.json`を優先し、なければ同名CSV。
+明示の`--geometry`または`--electrodes`でも指定できる。
+CSVは`axis,center_um,width_um,role,channel,label`。JSONの読出し座標は次の形式を使える。
+これは書式例であり、実Runの登録値ではない。
 
 ```json
 {
@@ -96,73 +89,30 @@ fitが適用なしの線形featureにfitの採用条件を要求すれば、そ�
 }
 ```
 
-上記は書式の例で、実Runへ登録していない。JSONのRun名一致を検査する。
-未設定なら位置再構成を省略しgeometry_not_configuredと記録する。時間・波高解析は続行する。
-明示設定の欠落・不正はエラー。過去結果を探す・自動推定する・未知座標を0にする代替はしない。
-結果ディレクトリを入力・条件・座標設定の保存場所にすることは禁止する。
-電極自動決定専用コードと、再構成X対再構成Yへの図変更は④で扱う。
+Run・ch・単位・既知軸を検査する。表示する幅・役割は登録情報から取得する。
+未設定では必要な解析・図を理由付きで省略し、明示した不正設定はエラー。
+過去Resultを入力にせず、未知座標を0や自動推定値で補わない。
 
-## 診断と全Run実行
+## 一括実行と監視
 
 ```bash
-python tools/plot_threshold_histograms.py FEATURE.root OUTPUT_DIR \
-  --electrodes config/electrodes/scan_20261022_112522.csv --channel 1
-python tools/plot_electrode_voltage_overlay.py FEATURE.root OUTPUT_DIR \
-  --electrodes config/electrodes/scan_20261022_112522.csv --channel 1
-
-python tools/analyze_all_runs.py --input-dir data/features \
-  --feature-condition linear_cfd50_v1 --tag feature_standard --jobs 1
-python tools/watch_all_runs.py results/all_runs/feature_standard
+python tools/analyze_all_runs.py --input-dir data/features --tag TAG --jobs 2
+python tools/watch_all_runs.py results/all_runs/TAG
 ```
 
-診断はfeatureと設定のX/Y電極座標を使う。距離は設定軸の差、区間は電極中心を境界とする[low, high)。
-電極上のイベントも含める。ヒストグラムは重み1、区間別密度は区間の全有限件数とbin幅で規格化する。
-全Run実行はfeature生成を暗黙に行わない。除外Runを設定から読み、同一Runの重複入力を拒否する。
-一部だけのfeatureは既定で拒否し、確認用には--allow-partial-inputを明示する。
-XYなら統合解析、1Dなら波高・時間・位置をそれぞれの解析単位に保存する。
-この移行では1Dの1 Runを全イベントで検証した。全Runの変換・再解析は実行していない。
+形状に応じた波高・CFD・位置再構成の3appが既定。`--runs Run ...`で対象を選ぶ。
+`--analyses scan_amplitude propagation_scan threshold_histograms`等でappを明示できる。
+`--feature-condition`の既定は`linear_cfd50_v1`。入力ROOTの実メタデータで判断する。
+通常の共通オプションと、`--selection-for APP=CONDITION`でapp別の選別を指定できる。
+全appへ同じ選別を課す場合だけ`--selection`を明示する。
 
-## 保存とメモリ
+同じRun・app・tagで入力・実効条件・コードが一致する完了結果はスキップし、未完了appを再実行する。
+別tagは全対象を新規実行する。同一tagに不一致の出力があれば起動前に停止する。
+一部失敗でも他appは継続し、最後に失敗・省略を報告する。[一括実行仕様](specs/batch_analysis.md)を参照する。
 
-```text
-results/<Run>/<解析単位>/<tag>/
-  *.png
-  PLOT.md
-  CONDITIONS.md
-  .internal/
-    conditions.json
-    validation.json
-    plot_descriptions.json
-    COMPLETE
-```
+## 保存・補助処理
 
-CONDITIONS.mdはcondition名・実効値・電極設定を表示する。
-内部には入力・コードの識別情報、件数・除外理由・数値計算の指紋・描画件数等の検証記録を保存する。
-イベント別座標、CSV、解析ROOT、再描画用の集計データは保存しない。図の変更時は新tagで解析を再実行する。
-処理完了と位置再構成まで評価できた状態は別であり、設定不足などを記録する。
-
-ReaderはID・型・単位・配列長・完了状態・保存数を検査する。payloadは1サンプルずつ読み、
-ID索引だけ全イベント分を保持。統計・表示範囲を決めるパスと、ヒストグラムをFillするパスの2回で処理する。
-座標・ヒストグラムの数値はメモリ内だけで使い、全Runのpayloadを保持しない。
-イベント分布の範囲外欠落があればエラー。図・説明・検証の成功後に出力を公開し、失敗を正常終了と扱わない。
-
-## 検証
-
-```bash
-make test-features
-make test-feature-analysis
-make test
-```
-
-新試験は旧重心kernelとの比較、8 mV境界、弱いch、共通母集団、交互に現れるID、
-schema不正、未知conditionの同一構造、元波形なしでの実行、出力・上書き防止、各コマンドの接続を確認する。
-実データの独立照合は次の2つ。どちらも小さな検証JSONだけを出し、イベント表を生成しない。
-
-```bash
-build/verify_feature_migration RAW.root FEATURE.root REPORT.json
-python tests/compare_feature_reconstruction.py FEATURE.root REPORT.json
-```
-
-前者は生波形から旧CFD・Chargeを独立計算してfeatureと比較する。
-後者は旧位置再構成kernelと方法別・共通の採用母集団、座標を比較する。
-平均波形の波高とイベント波高の平均の差は、意図した定義変更として別に試験する。
+[出力仕様](specs/output.md)に従い、人向けはPNG・PLOT・CONDITIONS、内部記録は`.internal/`へ置く。
+再構成座標・イベントCSV・解析ROOT・再描画キャッシュは保存しない。
+座標確認は[補助手順](run_geometry_check.md)で新Result作成後に一度行う。
+テンプレートは[凍結資料](template_timing_frozen.md)を保持し、feature解析への移行では実行していない。

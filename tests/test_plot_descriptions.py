@@ -81,15 +81,16 @@ class PlotGuides(unittest.TestCase):
     def test_cpp_completion_writes_guides_with_literal_quoted_path(self):
         # Reuse the independent synthetic ROOT fixture, not any real waveform run.
         sys.path.insert(0, str(PROJECT/'tests'))
-        from regression_propagation import make_fixture
+        from test_feature_root import fixture
         work=Path(tempfile.mkdtemp(prefix='plot_cpp_validation_',dir=PROJECT/'build'))
-        source=work/'fixture.root'; make_fixture(source)
+        source=work/'fixture.root'; fixture(source)
         output=work/"output 'quoted path"
-        subprocess.run([str(PROJECT/'bin/propagation_xy_maps'),str(source),'--output-dir',str(output)], check=True, capture_output=True)
-        self.assertTrue((output/'COMPLETE').is_file())
-        data=json.loads((output/'plot_descriptions.json').read_text())
-        self.assertEqual(len(data['plots']),len(list(output.glob('*.png'))))
-        self.assertFalse(data['unverified_plots'])
+        subprocess.run([str(PROJECT/'bin/average_waveforms'),str(source),'--samples','42','--events','0:1','--output-dir',str(output)], check=True, capture_output=True)
+        self.assertTrue((output/'.internal/COMPLETE').is_file())
+        data=json.loads((output/'.internal/plot_descriptions.json').read_text())
+        self.assertEqual(len(data['plots']),len(list(output.rglob('*.png'))))
+        self.assertTrue((output/'PLOT.md').is_file())
+
 
 
 if __name__ == '__main__':

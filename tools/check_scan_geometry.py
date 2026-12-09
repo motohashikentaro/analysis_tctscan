@@ -39,8 +39,10 @@ def read_points(ROOT, path):
         raise ValueError(f"Cannot open {path}")
     try:
         tree = source.Get("scan_info")
+        if not tree:
+            tree = source.Get("samples")
         if not tree or not tree.InheritsFrom("TTree"):
-            raise ValueError("Missing scan_info TTree")
+            raise ValueError("Missing scan_info/samples coordinate TTree")
         tree.SetBranchStatus("*", False)
         for name in ("x_um", "y_um", "z_um"):
             if not tree.GetBranch(name):
@@ -138,8 +140,4 @@ def main():
 
 
 if __name__ == "__main__":
-    if '--legacy-raw' in sys.argv:
-        sys.argv.remove('--legacy-raw')
-        sys.exit(main())
-    from analyze_features import main as feature_main
-    sys.exit(feature_main(default_analysis='geometry_check'))
+    sys.exit(main())

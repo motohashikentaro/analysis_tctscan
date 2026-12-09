@@ -1,0 +1,324 @@
+{
+  "date": "2026-12-09",
+  "result": "passed",
+  "resolved_findings": [
+    "usage_records",
+    "individual_plot_context"
+  ],
+  "scope": "Fix and verify the two outstanding items from refactor_completion_review_20261209.json",
+  "changes": {
+    "usage": "Persist per-sample/channel Voltage/Charge counts, distribution/region computation failures and selection rejections; human tables and plot annotations",
+    "individual_plots": "Replay reference lines, percentile bands, electrode spans and text; preserve scales/aspect/limits"
+  },
+  "tests": {
+    "feature_acceptance": 31,
+    "added_cases": 6,
+    "cpp_numeric": 6,
+    "feature_root": "passed",
+    "descriptions": 7,
+    "result": "passed",
+    "commands": [
+      "make -j2 test test-features test-feature-analysis",
+      "python tests/test_plot_descriptions.py"
+    ],
+    "log_sha256": {
+      "tests.log": "67f33c4049ce7debcd9a26a0e6099d2f0f67a400b05b379b53e023055b105708",
+      "descriptions.log": "4ef90261a0de93bdc274d9b6223de0f5c2a9f5cf553747229187a1fd24f0ee70"
+    }
+  },
+  "real_comparisons": [
+    {
+      "run": "scan_20261021_164141",
+      "app": "scan_amplitude",
+      "tag": "refactor_fixes_1d_20261209",
+      "events": 322000,
+      "samples": 161,
+      "plots": 2,
+      "numerical_and_population_match": true,
+      "mean_usage_totals": {
+        "voltage": [
+          322000,
+          322000,
+          322000,
+          322000
+        ],
+        "charge": [
+          321973,
+          321965,
+          321976,
+          321763
+        ]
+      }
+    },
+    {
+      "run": "scan_20261021_164141",
+      "app": "propagation_scan",
+      "tag": "refactor_fixes_1d_20261209",
+      "events": 322000,
+      "samples": 161,
+      "plots": 2,
+      "numerical_and_population_match": true,
+      "mean_usage_totals": {
+        "voltage": [
+          322000,
+          322000,
+          322000,
+          322000
+        ],
+        "charge": [
+          321973,
+          321965,
+          321976,
+          321763
+        ]
+      }
+    },
+    {
+      "run": "scan_20261021_164141",
+      "app": "position_reconstruction",
+      "tag": "refactor_fixes_1d_20261209",
+      "events": 322000,
+      "samples": 161,
+      "plots": 42,
+      "numerical_and_population_match": true,
+      "mean_usage_totals": {
+        "voltage": [
+          322000,
+          322000,
+          322000,
+          322000
+        ],
+        "charge": [
+          321973,
+          321965,
+          321976,
+          321763
+        ]
+      }
+    },
+    {
+      "run": "scan_20261021_164141",
+      "app": "threshold_histograms",
+      "tag": "refactor_fixes_1d_20261209",
+      "events": 322000,
+      "samples": 161,
+      "plots": 6,
+      "numerical_and_population_match": true,
+      "mean_usage_totals": {
+        "voltage": [
+          322000,
+          322000,
+          322000,
+          322000
+        ],
+        "charge": [
+          321973,
+          321965,
+          321976,
+          321763
+        ]
+      }
+    },
+    {
+      "run": "scan_20261021_164141",
+      "app": "electrode_voltage_overlay",
+      "tag": "refactor_fixes_1d_20261209",
+      "events": 322000,
+      "samples": 161,
+      "plots": 2,
+      "numerical_and_population_match": true,
+      "mean_usage_totals": {
+        "voltage": [
+          322000,
+          322000,
+          322000,
+          322000
+        ],
+        "charge": [
+          321973,
+          321965,
+          321976,
+          321763
+        ]
+      }
+    },
+    {
+      "run": "scan_20261023_120009",
+      "app": "scan_xy_maps",
+      "tag": "refactor_fixes_xy_20261209",
+      "events": 882000,
+      "samples": 441,
+      "plots": 3,
+      "numerical_and_population_match": true,
+      "mean_usage_totals": {
+        "voltage": [
+          882000,
+          882000,
+          882000,
+          882000
+        ],
+        "charge": [
+          881976,
+          881949,
+          881948,
+          881964
+        ]
+      }
+    },
+    {
+      "run": "scan_20261023_120009",
+      "app": "propagation_xy_maps",
+      "tag": "refactor_fixes_xy_20261209",
+      "events": 882000,
+      "samples": 441,
+      "plots": 6,
+      "numerical_and_population_match": true,
+      "mean_usage_totals": {
+        "voltage": [
+          882000,
+          882000,
+          882000,
+          882000
+        ],
+        "charge": [
+          881976,
+          881949,
+          881948,
+          881964
+        ]
+      }
+    },
+    {
+      "run": "scan_20261023_120009",
+      "app": "position_reconstruction",
+      "tag": "refactor_fixes_xy_20261209",
+      "events": 882000,
+      "samples": 441,
+      "plots": 128,
+      "numerical_and_population_match": true,
+      "mean_usage_totals": {
+        "voltage": [
+          882000,
+          882000,
+          882000,
+          882000
+        ],
+        "charge": [
+          881976,
+          881949,
+          881948,
+          881964
+        ]
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "output": "results/scan_20261021_164141/scan_amplitude/refactor_fixes_1d_20261209",
+      "pngs": 2,
+      "signature": "a1f9010fe1591bfd8dd78285f4da2aac358ac1fd9b12237cb48fab2609a6670e"
+    },
+    {
+      "output": "results/scan_20261021_164141/propagation_scan/refactor_fixes_1d_20261209",
+      "pngs": 2,
+      "signature": "57f8df05824d7b87d7e9f87a254b48f4eab466d4eab02db1e2e50fff5c5f2874"
+    },
+    {
+      "output": "results/scan_20261021_164141/position_reconstruction/refactor_fixes_1d_20261209",
+      "pngs": 42,
+      "signature": "96ea172775eae2c1a68f9d4cb308497f3b97b24deaf8bcafa0da7a51a8453f7a"
+    },
+    {
+      "output": "results/scan_20261021_164141/threshold_histograms/refactor_fixes_1d_20261209",
+      "pngs": 6,
+      "signature": "1c5d75e0c7d0f2dd685d0498a3af4fa236ff9be7abea62c863b43089e7dc32a5"
+    },
+    {
+      "output": "results/scan_20261021_164141/electrode_voltage_overlay/refactor_fixes_1d_20261209",
+      "pngs": 2,
+      "signature": "85d69b277541091aadd9de99fe163081260fd5fc028ba253b31725bd55135094"
+    },
+    {
+      "output": "results/scan_20261023_120009/scan_xy_maps/refactor_fixes_xy_20261209",
+      "pngs": 3,
+      "signature": "04d945e11c77b9c2677f300fa9413d4a247c1b6e2574cbd47c279b41b3504c43"
+    },
+    {
+      "output": "results/scan_20261023_120009/propagation_xy_maps/refactor_fixes_xy_20261209",
+      "pngs": 6,
+      "signature": "bcaba94974d63fd4f3ee02fae420bb146c606d09305c51ebb90e7fa1311837cb"
+    },
+    {
+      "output": "results/scan_20261023_120009/position_reconstruction/refactor_fixes_xy_20261209",
+      "pngs": 128,
+      "signature": "9aab31acedfc044ba18136af2526a7b1a3df9c252782867f5fd2ac952cae1250"
+    },
+    {
+      "output": "build/refactor_fixes_20261209/individual_position",
+      "pngs": 52,
+      "signature": "e0a845fd1a52837c3d598525a9bf8358c0f83cea30b0674cf3ba8c16060ac960"
+    },
+    {
+      "output": "build/refactor_fixes_20261209/individual_distributions",
+      "pngs": 50,
+      "signature": "bd8d17cbf91734d3a960c7863220e58aebd5a2aaf5500a2ebf189640afdedec5"
+    }
+  ],
+  "numerical_invariance": {
+    "numeric_sha256_equal": true,
+    "reconstruction_counts_equal": true,
+    "timing_counts_equal": true,
+    "histogram_entries_equal": true,
+    "sample_event_counts_equal": true,
+    "default_filenames_equal": true
+  },
+  "record_checks": {
+    "sample_totals_match": true,
+    "region_partition_counts_match": true,
+    "invalid_vs_selection_rejection_separate": true,
+    "no_event_tables_or_numerical_ROOT_or_redraw_caches": true
+  },
+  "source_sha256": {
+    "/home/motohashi/work/analysis_tctscan/app/electrode_voltage_overlay.cpp": "00c385c560f418f331872b372712b816adbde0c9492748ac826eed967ffc09e4",
+    "/home/motohashi/work/analysis_tctscan/app/position_reconstruction.cpp": "4e99fd9baa4027463e8bcd38e826a9383c28781f7309ecddb2fc3db51d7fa410",
+    "/home/motohashi/work/analysis_tctscan/app/propagation_scan.cpp": "f118ebe326a6b14fa1c74fe6015562384b3355d06967b5ef4e96426c37a89a02",
+    "/home/motohashi/work/analysis_tctscan/app/propagation_xy_maps.cpp": "7013ab7a5c62cb34cff0d35d695bfcbaf87aba23c8af2055eb1aeecc562905bd",
+    "/home/motohashi/work/analysis_tctscan/app/scan_amplitude.cpp": "cb331b53e57e7c378c3d5b1a15f8e4f8b2a7747cd0bc4c5b2f1e8325e5915fb8",
+    "/home/motohashi/work/analysis_tctscan/app/scan_xy_maps.cpp": "0f3d10218215e60a493bd19f75787314ce033efa4a05193a4b7b1650a765a2ef",
+    "/home/motohashi/work/analysis_tctscan/app/threshold_histograms.cpp": "40c839668a6d7e7a5b025edc85859e9c1bce293300aa2bde14eeb6d25499cbdb",
+    "/home/motohashi/work/analysis_tctscan/config/electrodes/scan_20261021_164141.csv": "ac0d32d1400053f309cf2e2a545f14f6a1f9e88c468245e81baaa8ed3091abb3",
+    "/home/motohashi/work/analysis_tctscan/config/feature_analysis_conditions.json": "8bcf595411bec153e67bfe2464fab71ffe9eb82eb9906bcce1ad03568a2e484d",
+    "/home/motohashi/work/analysis_tctscan/include/feature_analysis_bridge.h": "678eb08bb629a4d506e2690b997373145e992b3a3b036a15c911ac577a433b12",
+    "/home/motohashi/work/analysis_tctscan/src/feature_analysis_bridge.cpp": "8ad5406916388599196c929489f94e78b160dab0f9fe27843e7e046bbc50ef03",
+    "/home/motohashi/work/analysis_tctscan/tools/analysis_methods.py": "ef9756663264a8b95a3f308c2c1ad63f352c2742f5dd747bb53c259e2890fc32",
+    "/home/motohashi/work/analysis_tctscan/tools/analyze_features.py": "6d226c41d1462f7645ebf433d78a0f94bb85589c5d217769c752a808884ca561",
+    "/home/motohashi/work/analysis_tctscan/tools/feature_analysis.py": "4cc3c72d0d9960388cedadc01c6368aea200c62bfe5c09773650f648e5d8f20c",
+    "/home/motohashi/work/analysis_tctscan/tools/feature_analysis_conditions.py": "156316b16ce23fe5ce5d29fd79d6610309c89727f3b2c8711821c6c843d6ecb2",
+    "/home/motohashi/work/analysis_tctscan/tools/feature_distribution_plots.py": "7275583cb64e75408f21c40b25cdad2079c445acf19cf314ec77fe51359e300b",
+    "/home/motohashi/work/analysis_tctscan/tools/feature_plot_support.py": "3e96179958583adfa5a98c56ec9dcc4b58dd480a316279b74270c07c4faa0d28",
+    "/home/motohashi/work/analysis_tctscan/tools/feature_plots.py": "15b60934b0ef418f80916e164d5d2ab22801461985d098b6168869a89b3e52be",
+    "/home/motohashi/work/analysis_tctscan/tools/feature_position_plots.py": "55a61a699e6feb9db56eb07919de3490b2103d16477098a0d7711f40ca4aaf72",
+    "/home/motohashi/work/analysis_tctscan/tools/feature_reader.py": "c295b7fdbeb46db71486cfbdb216cc5a85b2499d4eeb4700d3a430a8fbb85fdb",
+    "/home/motohashi/work/analysis_tctscan/tools/feature_timing_plots.py": "0c3ef02fb8b90db3a0c0d7b7a4de2f0c0cbd91db84a5ea67589068c2e40942f7",
+    "/home/motohashi/work/analysis_tctscan/tools/feature_voltage_plots.py": "c355cd094a9258caf8da692a6e58fe41c7f91d70ddbb0c28701728b393b98cad"
+  },
+  "preservation": {
+    "extraction_implementation": true,
+    "settings": true,
+    "TRC_and_template_sources": true,
+    "timing_plotters": true,
+    "old_results": true
+  },
+  "visual_review": [
+    "Mean Voltage and XY map annotations",
+    "Region boundaries/sample counts/event counts/invalid counts in legend",
+    "Standalone bias zero reference",
+    "Standalone reconstruction identity reference and equal scales",
+    "Standalone distance percentile band and electrode span"
+  ],
+  "remaining_separate_work": [
+    "All-Run feature extraction/reanalysis",
+    "Dedicated electrode-position classifier",
+    "Template analysis resumption"
+  ]
+}

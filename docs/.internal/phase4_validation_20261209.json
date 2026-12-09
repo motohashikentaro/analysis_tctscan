@@ -1,0 +1,355 @@
+{
+  "date": "2026-12-09",
+  "implementation_status": "complete",
+  "scope": "Phase 4 implementation and local acceptance; one real 1D Run plus synthetic XY. Not all-Run reanalysis.",
+  "tests": {
+    "cpp_numeric": {
+      "command": "make -j2 test",
+      "executables": 6,
+      "result": "passed"
+    },
+    "feature_root": {
+      "command": "make test-features",
+      "result": "passed"
+    },
+    "feature_analysis": {
+      "command": "python tests/test_feature_analysis.py",
+      "tests": 25,
+      "result": "passed"
+    },
+    "descriptions": {
+      "command": "python tests/test_plot_descriptions.py",
+      "tests": 7,
+      "result": "passed"
+    }
+  },
+  "independent_reconstruction": {
+    "input": "/home/motohashi/work/analysis_tctscan/data/features/scan_20261021_164141.linear_cfd50_v1.root",
+    "feature_uuid": "77aacf19-190c-4e40-86e9-8bc01fc9e1a3",
+    "samples": 161,
+    "events": 322000,
+    "maximum_difference_um": 0.0,
+    "population": "8 mV, no SNR cut; common events within each reconstruction condition",
+    "reference_source_sha256": "ff59391db2d5ca5148c8a3dad165d5a8f383ee62f3cba9fa9eb3630ef5200d3f",
+    "result": "passed"
+  },
+  "real_results": {
+    "scan_amplitude": {
+      "status": "evaluated",
+      "samples": 161,
+      "events": 322000,
+      "plots": 2,
+      "signature": "098eec6444eec0613c7c0f6e4c6a8789ef29b0298901139bb48c29e6ed8b9fe9",
+      "output": "results/scan_20261021_164141/scan_amplitude/refactor_20261209_final",
+      "conditions_sha256": "714444f0e3f1b9c7e049eeb1a872a70ed0c7c941f068258a8e31b37b74ad5af5"
+    },
+    "propagation_scan": {
+      "status": "evaluated",
+      "samples": 161,
+      "events": 322000,
+      "plots": 2,
+      "signature": "272cb2137da64dc4f49896fa901fadafc820901a156bd0cdde1d4e577e7d3291",
+      "output": "results/scan_20261021_164141/propagation_scan/refactor_20261209_final",
+      "conditions_sha256": "62fed56905a095edd154583a9af72490c714c4c307c0db28d2d937483cde9d9c"
+    },
+    "position_reconstruction": {
+      "status": "evaluated",
+      "samples": 161,
+      "events": 322000,
+      "plots": 42,
+      "signature": "7516a51e90305a7da3cee6294d22cd315806ac2ee05af8c99bd7d41061a76378",
+      "output": "results/scan_20261021_164141/position_reconstruction/refactor_20261209_final",
+      "conditions_sha256": "b9fef731f789f40c92da151e8d824569579ebadada635f970bfea5438c380d87",
+      "populations": {
+        "voltage_n2": {
+          "valid": 303485,
+          "common_valid": 295474,
+          "reasons": {
+            "ok": 303485,
+            "selected_channel_quality": 888,
+            "leading_signal": 17627
+          },
+          "positive_weight_channels": {
+            "method_valid": {
+              "2": 303485
+            },
+            "common": {
+              "2": 295474
+            }
+          }
+        },
+        "voltage_n3": {
+          "valid": 301433,
+          "common_valid": 295474,
+          "reasons": {
+            "ok": 301433,
+            "selected_channel_quality": 2940,
+            "leading_signal": 17627
+          },
+          "positive_weight_channels": {
+            "method_valid": {
+              "3": 301433
+            },
+            "common": {
+              "3": 295474
+            }
+          }
+        },
+        "voltage_n4": {
+          "valid": 295474,
+          "common_valid": 295474,
+          "reasons": {
+            "ok": 295474,
+            "selected_channel_quality": 8891,
+            "negative_selected_amplitude": 8,
+            "leading_signal": 17627
+          },
+          "positive_weight_channels": {
+            "method_valid": {
+              "4": 295474
+            },
+            "common": {
+              "4": 295474
+            }
+          }
+        },
+        "voltage_squared_n2": {
+          "valid": 303485,
+          "common_valid": 295474,
+          "reasons": {
+            "ok": 303485,
+            "selected_channel_quality": 888,
+            "leading_signal": 17627
+          },
+          "positive_weight_channels": {
+            "method_valid": {
+              "2": 303485
+            },
+            "common": {
+              "2": 295474
+            }
+          }
+        },
+        "voltage_squared_n3": {
+          "valid": 301433,
+          "common_valid": 295474,
+          "reasons": {
+            "ok": 301433,
+            "selected_channel_quality": 2940,
+            "leading_signal": 17627
+          },
+          "positive_weight_channels": {
+            "method_valid": {
+              "3": 301433
+            },
+            "common": {
+              "3": 295474
+            }
+          }
+        },
+        "voltage_squared_n4": {
+          "valid": 295474,
+          "common_valid": 295474,
+          "reasons": {
+            "ok": 295474,
+            "selected_channel_quality": 8891,
+            "negative_selected_amplitude": 8,
+            "leading_signal": 17627
+          },
+          "positive_weight_channels": {
+            "method_valid": {
+              "4": 295474
+            },
+            "common": {
+              "4": 295474
+            }
+          }
+        },
+        "charge_n2": {
+          "valid": 303468,
+          "common_valid": 295359,
+          "reasons": {
+            "ok": 303468,
+            "selected_channel_quality": 888,
+            "leading_signal": 17627,
+            "invalid_charge": 17
+          },
+          "positive_weight_channels": {
+            "method_valid": {
+              "2": 259216,
+              "1": 44252
+            },
+            "common": {
+              "2": 254125,
+              "1": 41234
+            }
+          }
+        },
+        "charge_n3": {
+          "valid": 301398,
+          "common_valid": 295359,
+          "reasons": {
+            "ok": 301398,
+            "selected_channel_quality": 2940,
+            "leading_signal": 17627,
+            "invalid_charge": 35
+          },
+          "positive_weight_channels": {
+            "method_valid": {
+              "2": 35763,
+              "3": 222773,
+              "1": 42862
+            },
+            "common": {
+              "2": 34634,
+              "3": 219491,
+              "1": 41234
+            }
+          }
+        },
+        "charge_n4": {
+          "valid": 295359,
+          "common_valid": 295359,
+          "reasons": {
+            "ok": 295359,
+            "selected_channel_quality": 8891,
+            "negative_selected_amplitude": 8,
+            "leading_signal": 17627,
+            "invalid_charge": 115
+          },
+          "positive_weight_channels": {
+            "method_valid": {
+              "2": 34634,
+              "3": 150159,
+              "1": 41234,
+              "4": 69332
+            },
+            "common": {
+              "2": 34634,
+              "3": 150159,
+              "1": 41234,
+              "4": 69332
+            }
+          }
+        }
+      }
+    },
+    "threshold_histograms": {
+      "status": "evaluated",
+      "samples": 161,
+      "events": 322000,
+      "plots": 6,
+      "signature": "bc7812bdb6a8f8d326dac624aad8a71335ea899751354de7a4f40f9a52295cf8",
+      "output": "results/scan_20261021_164141/threshold_histograms/refactor_20261209_final",
+      "conditions_sha256": "04ff5e34591ccce33361a7f1e17b99b2f77e13051bad81594fcf1ba88cb85492"
+    },
+    "electrode_voltage_overlay": {
+      "status": "evaluated",
+      "samples": 161,
+      "events": 322000,
+      "plots": 2,
+      "signature": "e27d681f25c3e9aed30fcf77b4e5152ee6be27a46b3335536ceae9ce6cbf3a28",
+      "output": "results/scan_20261021_164141/electrode_voltage_overlay/refactor_20261209_final",
+      "conditions_sha256": "34f80dfc2b01fcfef43d4a19a15842184adf3cb2f1c7b947606b2a8d79a612f6"
+    }
+  },
+  "average_waveforms": {
+    "output": "results/scan_20261021_164141/average_waveforms/refactor_20261209",
+    "samples": 3,
+    "events": 6000,
+    "plots": 3,
+    "input_unchanged": true
+  },
+  "xy": {
+    "input": "Synthetic raw ROOT -> unchanged extract_features -> feature ROOT",
+    "channels": 4,
+    "geometry": "Known X/Y, finite positive pulses, no clipped channels",
+    "checked": [
+      "sample maps and missing cells",
+      "CFD maps, equal-sample projections and event counts",
+      "reconstructed X/Y density; 6 events in each 2/3/4 channel panel",
+      "method_valid and condition-local common"
+    ],
+    "result": "passed"
+  },
+  "geometry_check": {
+    "output": "results/geometry_check",
+    "runs": 1,
+    "x_points": 161,
+    "y_points": 1,
+    "z_points": 161,
+    "legacy_csv_and_xy_only_plot_preserved": true
+  },
+  "resume": {
+    "tag": "refactor_20261209_final",
+    "real_apps_skipped_complete": 5,
+    "synthetic_different_tag_and_conflict": "passed"
+  },
+  "output_audit": {
+    "expected_real_pngs": 54,
+    "average_pngs": 3,
+    "numerical_event_outputs": 0,
+    "redraw_cache_outputs": 0,
+    "identity_and_png_hashes_verified": true,
+    "current_implementation_signatures_verified": true
+  },
+  "visual_review": [
+    "8-series Voltage/Charge",
+    "CFD leading/channel errors",
+    "position stddev 0..100 um",
+    "reconstructed XY event counts",
+    "distance counts/mean/median/percentiles",
+    "electrode-interval full-denominator density",
+    "4-channel average waveform"
+  ],
+  "protected_sources": {
+    "app/trc_to_root.cpp": "7e64dfb710dc07993c4db8959cd02f9686be3d22df2f97fad92f4694fd489991",
+    "src/trc_reader.cpp": "10ca0b297e10f331114c7cafce34e610741142bd64c08d1df6a21c6fba6ba72f",
+    "src/scan_csv_reader.cpp": "c92bd54f6cb81c98401b02eb8195005d419a181a398cb50cac0bfdd4e53f48a6",
+    "src/rootfile_writer.cpp": "32462c4779e7ade8b3c9e8d18eff1adc5c47608519c47506f889a3967b632487",
+    "app/peak_timing.cpp": "a02beb7f33adaee0ab3c42a40a5a352e01100d4a695b09cb7906512fae9cb3b2",
+    "src/template_timing.cpp": "dad8668b78a4faa23462d0c2c941e441e42546cf7d217984c41043af54d03362",
+    "src/peak_timing_analyzer.cpp": "ebb6c7564d7e72a375ad41574628f79b799fe2706771f4e9021192574a846b51",
+    "src/analysis_options.cpp": "ebac390dec9140cc6461cc1e2b3238f360a1d1e5412f1b1c216dfcb9204082c5",
+    "config/analysis_quality.json": "92ede04a759955a07f4f8405a72753f909295ef65e534e1eff0350f3a167b36a",
+    "include/template_timing.h": "a70a40f927256905905f45a8b7f9f9d43a4da036b651b6cbca979efd815e135f",
+    "include/analysis_conditions.h": "2cbb12cef3a8cc9a1bfc57a30da633192d5b8b310985549a9ca679dd50392007",
+    "checks/template_fit/check_initial_fit.cpp": "5da22763dac3431fba03a43ec8896f9084361fb3b23da8c298741f7a8c3f13bb",
+    "checks/template_fit/README.md": "2b53061257ab5e49d18fdb3b95ae49fe2d46fcf45c415469a3d29dea7092dea3",
+    "checks/template_fit/test_check.py": "025d111b58b339c94f3bd86262ab6917d4c4c219d60be592c728bb0e393edd3a"
+  },
+  "protected_timing_plotter_suffix": true,
+  "legacy_charge_reference_byte_identical": true,
+  "source_sha256": {
+    "app/electrode_voltage_overlay.cpp": "00c385c560f418f331872b372712b816adbde0c9492748ac826eed967ffc09e4",
+    "app/position_reconstruction.cpp": "4e99fd9baa4027463e8bcd38e826a9383c28781f7309ecddb2fc3db51d7fa410",
+    "app/propagation_scan.cpp": "f118ebe326a6b14fa1c74fe6015562384b3355d06967b5ef4e96426c37a89a02",
+    "app/propagation_xy_maps.cpp": "7013ab7a5c62cb34cff0d35d695bfcbaf87aba23c8af2055eb1aeecc562905bd",
+    "app/scan_amplitude.cpp": "cb331b53e57e7c378c3d5b1a15f8e4f8b2a7747cd0bc4c5b2f1e8325e5915fb8",
+    "app/scan_xy_maps.cpp": "0f3d10218215e60a493bd19f75787314ce033efa4a05193a4b7b1650a765a2ef",
+    "app/threshold_histograms.cpp": "40c839668a6d7e7a5b025edc85859e9c1bce293300aa2bde14eeb6d25499cbdb",
+    "config/electrodes/scan_20261021_164141.csv": "ac0d32d1400053f309cf2e2a545f14f6a1f9e88c468245e81baaa8ed3091abb3",
+    "config/feature_analysis_conditions.json": "8bcf595411bec153e67bfe2464fab71ffe9eb82eb9906bcce1ad03568a2e484d",
+    "include/feature_analysis_bridge.h": "678eb08bb629a4d506e2690b997373145e992b3a3b036a15c911ac577a433b12",
+    "src/feature_analysis_bridge.cpp": "8ad5406916388599196c929489f94e78b160dab0f9fe27843e7e046bbc50ef03",
+    "tools/analysis_methods.py": "ef9756663264a8b95a3f308c2c1ad63f352c2742f5dd747bb53c259e2890fc32",
+    "tools/analyze_features.py": "ddafe24d0f2e63557c964d1765f11e650c4fbde4d72e1ed635dd48a57c86d72c",
+    "tools/feature_analysis.py": "13391027e8d1da236884058178245df8534b591303009310b3fe6dd24d404d8a",
+    "tools/feature_analysis_conditions.py": "156316b16ce23fe5ce5d29fd79d6610309c89727f3b2c8711821c6c843d6ecb2",
+    "tools/feature_distribution_plots.py": "a707df15067335a9c47c786ca17313c7865f41a5effb234bc15aa1cf16a21246",
+    "tools/feature_plot_support.py": "7d942b48e839e79ded0561e4dcf8e22b9a0ca4dcb2dee9acf9e94cd53eafea44",
+    "tools/feature_plots.py": "755d686a3504f3e4beade6637f5db878ce071b6c608a7a66a380da3cec4c343e",
+    "tools/feature_position_plots.py": "0c3baccf1488be9a8001a884012503a79d0062239062e1417a96e9485525f210",
+    "tools/feature_reader.py": "c295b7fdbeb46db71486cfbdb216cc5a85b2499d4eeb4700d3a430a8fbb85fdb",
+    "tools/feature_timing_plots.py": "0c3ef02fb8b90db3a0c0d7b7a4de2f0c0cbd91db84a5ea67589068c2e40942f7",
+    "tools/feature_voltage_plots.py": "a40352edb5037b615fa12142ed368dd6a1c5070fe6ab7a1e696e7bce07d4df13"
+  },
+  "not_performed": [
+    "all-Run feature extraction or reanalysis",
+    "real measured XY response validation",
+    "new electrode-position classifier",
+    "template timing/initial-fit analysis or tests",
+    "TRC conversion",
+    "server access/transfer/deletion"
+  ]
+}

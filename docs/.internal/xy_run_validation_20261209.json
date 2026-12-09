@@ -1,0 +1,182 @@
+{
+  "date": "2026-12-09",
+  "run": "scan_20261023_120009",
+  "tag": "xy_refactor_20261209",
+  "result": "passed",
+  "input": {
+    "path": "/home/motohashi/work/analysis_tctscan/data/features/scan_20261023_120009.linear_cfd50_v1.root",
+    "uuid": "7a41ad16-475e-4bf1-ac31-fc9753dd6cfc",
+    "bytes": 372999916
+  },
+  "extraction": {
+    "condition": "linear_cfd50_v1",
+    "all_input_events": true,
+    "samples": 441,
+    "events_per_sample": 2000,
+    "events": 882000
+  },
+  "scan": {
+    "x_points": 21,
+    "y_points": 21,
+    "x_range_um": [
+      800,
+      1800
+    ],
+    "y_range_um": [
+      -200,
+      800
+    ],
+    "z_um": 0
+  },
+  "electrode_configuration": {
+    "path": "config/electrodes/scan_20261023_120009.json",
+    "sha256": "64eb08a3c190993fc6589180974a00fd6e5949d3e530ee6d45807562fcf9de11",
+    "origin": "Previous all_runs_20261207 assignment complete; four channels accepted and previous analysis independently verified",
+    "coordinates_unchanged": true,
+    "runtime_uses_configuration_only": true,
+    "new_classifier_used": false
+  },
+  "analyses": {
+    "scan_xy_maps": {
+      "status": "evaluated",
+      "selection": "all_events",
+      "samples": 441,
+      "events": 882000,
+      "pngs": 3,
+      "output": "results/scan_20261023_120009/scan_xy_maps/xy_refactor_20261209",
+      "signature": "599456b65e8195383ed99f76deaad1c22f221117b2c4de21693dc9aebd5f0167",
+      "catalog_sha256": "5165d106d3b82e845e017b7a3c3a9619dd96cb64ecf74a3c0a143b711c3b5d82"
+    },
+    "propagation_xy_maps": {
+      "status": "evaluated",
+      "selection": "amplitude8",
+      "samples": 441,
+      "events": 882000,
+      "pngs": 6,
+      "output": "results/scan_20261023_120009/propagation_xy_maps/xy_refactor_20261209",
+      "signature": "52751b190b9185ab089aec47983ecdf0fe0f94e855204858eba726dd35903d1d",
+      "catalog_sha256": "3501e5fcba6d00a61605fa6e87931894da372264fb8cbca6dab252cf3b81b521"
+    },
+    "position_reconstruction": {
+      "status": "evaluated",
+      "selection": "amplitude8",
+      "samples": 441,
+      "events": 882000,
+      "pngs": 128,
+      "output": "results/scan_20261023_120009/position_reconstruction/xy_refactor_20261209",
+      "signature": "fb26dd4625ac4892c03c8811724adea7b2ad3d3127a075fec78463b871ab0f2c",
+      "catalog_sha256": "719fd5af6930d4687604e0c1c0898746175b08f396d4bda1594d50c725a2c777",
+      "populations": {
+        "voltage_n2": {
+          "valid": 874508,
+          "common_valid": 865471,
+          "plotted": {
+            "method_valid": 874508,
+            "common": 865471
+          }
+        },
+        "voltage_n3": {
+          "valid": 872305,
+          "common_valid": 865471,
+          "plotted": {
+            "method_valid": 872305,
+            "common": 865471
+          }
+        },
+        "voltage_n4": {
+          "valid": 865471,
+          "common_valid": 865471,
+          "plotted": {
+            "method_valid": 865471,
+            "common": 865471
+          }
+        },
+        "voltage_squared_n2": {
+          "valid": 874508,
+          "common_valid": 865471,
+          "plotted": {
+            "method_valid": 874508,
+            "common": 865471
+          }
+        },
+        "voltage_squared_n3": {
+          "valid": 872305,
+          "common_valid": 865471,
+          "plotted": {
+            "method_valid": 872305,
+            "common": 865471
+          }
+        },
+        "voltage_squared_n4": {
+          "valid": 865471,
+          "common_valid": 865471,
+          "plotted": {
+            "method_valid": 865471,
+            "common": 865471
+          }
+        },
+        "charge_n2": {
+          "valid": 874508,
+          "common_valid": 865463,
+          "plotted": {
+            "method_valid": 874508,
+            "common": 865463
+          }
+        },
+        "charge_n3": {
+          "valid": 872299,
+          "common_valid": 865463,
+          "plotted": {
+            "method_valid": 872299,
+            "common": 865463
+          }
+        },
+        "charge_n4": {
+          "valid": 865463,
+          "common_valid": 865463,
+          "plotted": {
+            "method_valid": 865463,
+            "common": 865463
+          }
+        }
+      },
+      "reconstruction_conditions": [
+        "voltage",
+        "voltage_squared",
+        "charge"
+      ],
+      "selection_parameters": {
+        "min_amplitude_mv": 8,
+        "min_snr": 0,
+        "exclude_clipped": true,
+        "exclude_window_edge": true,
+        "max_fit_chi2_ndf": null
+      }
+    }
+  },
+  "total_pngs": 137,
+  "independent_reconstruction": {
+    "result": "passed",
+    "events": 882000,
+    "samples": 441,
+    "maximum_coordinate_difference_um": 0.0,
+    "reference_sha256": "ff59391db2d5ca5148c8a3dad165d5a8f383ee62f3cba9fa9eb3630ef5200d3f",
+    "acceptance_and_condition_local_common_equal": true
+  },
+  "validation": {
+    "current_signatures_and_png_hashes": true,
+    "expected_plot_sets": true,
+    "numerical_event_outputs": 0,
+    "visual_review": [
+      "Voltage and channel maps correspond to configured quadrants",
+      "CFD channel and leading maps",
+      "Voltage/Charge reconstructed X-Y density with 2/3/4 channel panels",
+      "stddev XY map and comparison projection"
+    ],
+    "process_recovery": "Initial batch was terminated (143) during reconstruction; matching completed apps skipped, reconstruction restarted and completed"
+  },
+  "limitations": [
+    "Old accepted electrode coordinates are retained; no new electrode-position classifier or precision calibration",
+    "One measured XY Run, not all Runs; template condition remains frozen"
+  ]
+}

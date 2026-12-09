@@ -1,5 +1,9 @@
 # 生波形ROOTからfeature ROOTへの抽出
 
+実装済みの抽出処理の使い方・保存形式の定義元。
+後段解析の仕様は[仕様一覧](specs/README.md)、操作方法は[解析の使い方](feature_analysis.md)を参照する。
+2026-12-09の文書整理では抽出コード・設定値・schemaを変更していない。テンプレートconditionは予約のまま。
+
 サンプルは測定点、イベントは1回の波形取得を意味する。1サンプルに2000イベントがある場合、
 feature TTreeにはそのサンプルについて2000エントリーを保存する。
 
@@ -17,7 +21,7 @@ make -j2 bin/extract_features
 選別や、Run除外設定の適用はしない。既存出力は上書きしない。途中ファイルに書き、正常終了後に出力名を公開する。
 生波形配列、固定窓Charge、平均波形、位置再構成結果、解析への採用判定は保存しない。
 図としての平均波形は元の波形から独立に生成する。今後の波高マップやleading chの選択は、
-イベントごとの波高を求めてから平均する。[feature解析経路](feature_analysis.md) で実装している。
+イベントごとの波高を求めてから平均する。後段の図・conditionの対応状況は[feature解析経路](feature_analysis.md)を参照する。
 
 ## conditionと共通形式
 
@@ -64,7 +68,7 @@ Chargeと固定閾値ToTには8 mVを使う。設定の `charge_threshold_mv` �
 8 mVという枝名と計算条件の不一致を避けるためビルド時にエラーにする。
 
 - Charge: ピークを挟む最も近い左右の8 mV交点を線形補間する。
-  探索範囲は既存の `checks/position_resolution/pulse_charge.h` と同じで、
+  探索範囲は独立照合用に保持した旧実装 `tests/support/legacy_pulse_charge.h` と同じで、
   左側の境界取得点はbaseline区間終了以降、右側の境界取得点は信号区間終了以前を要求する。
   内部の閾値超過電圧の和×dtに、両端の半取得点補正と線形補間による端の三角形面積を加える。
   さらに `8 mV × 左右交点間幅` の長方形を加え、合計をChargeとする。
@@ -85,7 +89,8 @@ clipped・窓端ピークでも計算可能な値は保存する。交点なし�
 ## 保存形式（schema_version=2）
 
 `features` TTreeは1エントリー＝1イベント。ch別枝はすべて固定長4要素（C1,C2,C3,C4順）。
-浮動小数点値はDouble_t、状態コード・取得点数・イベント番号はInt_t、フラグはBool_t。
+浮動小数点値はDouble_t、状態コード・取得点数・event_idはInt_t、フラグはBool_t。
+sample_idとsource_entryはLong64_t。枝ごとの型は以下の表に従う。
 
 | 枝 | 内容 |
 |---|---|

@@ -5,10 +5,14 @@
 #include "peak_timing_analyzer.h"
 
 #include <map>
+#include <optional>
 
 namespace tctscan{
 
-void DrawAverageWaveforms(const AveragedEvent& event, const std::string& run_name, const std::filesystem::path& output_path);
+std::array<double,4> DrawAverageWaveforms(const AveragedEvent& event, const std::string& run_name,
+    const std::filesystem::path& output_path,
+    const std::optional<std::pair<double,double>>& x_range = {},
+    const std::optional<std::pair<double,double>>& y_range = {}, int channel = -1);
 void DrawTimingWaveform(const AnalysisOptions& options, const ScanPoint& point, const ShotData& shot,
                         const std::array<TimingResult, kNChannels>& results,
                         const std::array<PulseTemplate, kNChannels>& templates,

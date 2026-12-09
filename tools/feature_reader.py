@@ -38,7 +38,7 @@ def validate_tree(tree, fields, arrays=()):
 
 
 class FeatureReader:
-    def __init__(self, path):
+    def __init__(self, path, index_events=True):
         self.path = forbid_results_input(path)
         self.file = ROOT.TFile.Open(str(self.path), "READ")
         try:
@@ -84,13 +84,16 @@ class FeatureReader:
                 if sid < 0 or sid in self.samples or not 0 <= count <= total or total < 1 or not np.isfinite(position).all():
                     raise ValueError("Invalid sample metadata")
                 self.samples[sid] = dict(position=position, input_events=total, written_events=count)
-                self.index[sid] = np.full(total, -1, dtype=np.int64)
+                if index_events:
+                    self.index[sid] = np.full(total, -1, dtype=np.int64)
             if not self.samples or sum(v["written_events"] for v in self.samples.values()) != self.tree.GetEntries():
                 raise ValueError("Sample/event count mismatch")
             if self.provenance.get("written_events") != self.tree.GetEntries():
                 raise ValueError("Feature provenance count mismatch")
             if self.provenance.get("all_input_events") and any(v["written_events"] != v["input_events"] for v in self.samples.values()):
                 raise ValueError("Incomplete sample marked as complete input")
+            if not index_events:
+                return
             self.tree.SetBranchStatus("*", False)
             self.buffers = {}
             for name in ("sample_id", "event_id"):

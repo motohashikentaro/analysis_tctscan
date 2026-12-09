@@ -3,7 +3,7 @@
 #include "waveform_analyzer.h"
 #include "propagation_analyzer.h"
 #include "analysis_support.h"
-#include "../checks/position_resolution/pulse_charge.h"
+#include "support/legacy_pulse_charge.h"
 #include <algorithm>
 #include <cmath>
 #include <fstream>

@@ -13,7 +13,7 @@ EXTRACTOR = PROJECT / "bin/extract_features"
 ROOT.gROOT.SetBatch(True)
 
 
-def fixture(path, mode="normal"):
+def fixture(path, mode="normal", heights=(100, 4, 0, 75), clipped_channel=3):
     with ROOT.TFile(str(path), "CREATE") as output:
         info = ROOT.TTree("scan_info", "Input measurement samples")
         waveforms = ROOT.TTree("waveforms", "Input events")
@@ -51,8 +51,8 @@ def fixture(path, mode="normal"):
             x[0] = 0 if mode == "z" else identity
             y[0] = identity*2 if mode == "xy" else 2
             z[0] = identity if mode == "z" else 3
-            for ch, height in enumerate((100, 4, 0, 75)):
-                clipped[ch] = ch == 3
+            for ch, height in enumerate(heights):
+                clipped[ch] = ch == clipped_channel
                 elapsed[ch] = event * .01
                 volts[ch].clear()
                 for i in range(121):

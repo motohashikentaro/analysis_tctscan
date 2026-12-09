@@ -1,53 +1,76 @@
-"""Compose named selection, reconstruction, statistics and plotting recipes."""
+"""Compose independently named functions and ordinary plotting options."""
 import copy
 import csv
+import inspect
 import json
 from pathlib import Path
 
 import numpy as np
 from feature_reader import forbid_results_input
+from analysis_methods import SELECTIONS, RECONSTRUCTIONS
 
 PROJECT = Path(__file__).resolve().parents[1]
 DEFAULTS = PROJECT / "config/feature_analysis_conditions.json"
 
 
-def compose(path=DEFAULTS, selection="signal8", reconstruction="centroid9", statistics="standard", plot="standard"):
+def compose(path=DEFAULTS, selection="amplitude8", reconstruction=None, plot_options=None):
     path = forbid_results_input(path)
     registry = json.loads(path.read_text())
-    if registry.get("schema_version") != 1:
-        raise ValueError("Unsupported analysis condition registry")
-    names = dict(selection=selection, reconstruction=reconstruction, statistics=statistics, plot=plot)
-    try:
-        result = {k: copy.deepcopy(registry[k][v]) for k, v in names.items()}
-    except KeyError as error:
-        raise ValueError(f"Unknown condition: {error}") from error
-    result.update(names=names, registry_path=str(path))
-    q, r, st, pl = (result[k] for k in ("selection", "reconstruction", "statistics", "plot"))
-    expected = dict(selection={"min_amplitude_mv", "min_snr", "exclude_clipped", "exclude_window_edge", "max_fit_chi2_ndf"},
-                    reconstruction={"channels", "weights"}, statistics={"min_valid"}, plot={"bins", "dpi"})
-    for group, keys in expected.items():
-        if set(result[group]) != keys:
-            raise ValueError(f"Missing or unsupported {group} condition keys: {set(result[group]) ^ keys}")
-    for k in ("min_amplitude_mv", "min_snr"):
-        if not np.isfinite(q[k]) or q[k] < 0:
-            raise ValueError(f"Invalid {k}")
-    for k in ("exclude_clipped", "exclude_window_edge"):
-        if type(q[k]) is not bool:
-            raise ValueError(f"Invalid {k}")
-    if q["max_fit_chi2_ndf"] is not None and (not np.isfinite(q["max_fit_chi2_ndf"]) or q["max_fit_chi2_ndf"] <= 0):
-        raise ValueError("Invalid fit acceptance condition")
-    if not r["channels"] or len(set(r["channels"])) != len(r["channels"]) or any(type(n) is not int or n not in (2, 3, 4) for n in r["channels"]):
-        raise ValueError("Invalid reconstruction channels")
-    if not r["weights"] or len(set(r["weights"])) != len(r["weights"]) or any(w not in ("A", "A2", "Q") for w in r["weights"]):
-        raise ValueError("Invalid reconstruction weights")
-    if type(st["min_valid"]) is not int or st["min_valid"] < 2:
+    if registry.get("schema_version") != 2:
+        raise ValueError("Expected analysis condition schema 2")
+    reconstruction = registry["default_reconstruction"] if reconstruction is None else reconstruction
+    if isinstance(reconstruction, str):
+        reconstruction = [reconstruction]
+    if not reconstruction or len(set(reconstruction)) != len(reconstruction):
+        raise ValueError("Reconstruction condition names must be nonempty and unique")
+    def resolve(group, name, functions, arguments):
+        try:
+            value = copy.deepcopy(registry[group][name])
+        except KeyError as error:
+            raise ValueError(f"Unknown {group} condition: {name}") from error
+        allowed = {"function", "version", "parameters", "label"}
+        if set(value)-allowed or not {"function", "version", "parameters"} <= set(value):
+            raise ValueError(f"Invalid condition definition: {name}")
+        if type(value["version"]) is not int or value["version"] < 1:
+            raise ValueError("Invalid condition version")
+        if value["function"] not in functions:
+            raise ValueError(f"Unknown processing function: {value['function']}")
+        inspect.signature(functions[value["function"]]).bind(*arguments, **value["parameters"])
+        value["name"] = name
+        return value
+    chosen = resolve("selection", selection, SELECTIONS, [None])
+    params = chosen["parameters"]
+    for key in ("min_amplitude_mv", "min_snr"):
+        if key in params and (not isinstance(params[key], (int,float)) or not np.isfinite(params[key]) or params[key] < 0):
+            raise ValueError(f"Invalid {key}")
+    for key in ("exclude_clipped", "exclude_window_edge"):
+        if key in params and type(params[key]) is not bool:
+            raise ValueError(f"Invalid {key}")
+    chi = params.get("max_fit_chi2_ndf")
+    if chi is not None and (not np.isfinite(chi) or chi <= 0):
+        raise ValueError("Invalid fit acceptance bound")
+    minimum = registry["min_valid"]
+    if type(minimum) is not int or minimum < 1:
         raise ValueError("Invalid minimum valid count")
-    if type(pl["bins"]) is not int or not 2 <= pl["bins"] <= 500 or type(pl["dpi"]) is not int or not 50 <= pl["dpi"] <= 300:
-        raise ValueError("Invalid plot size")
-    return result
+    plot = json.loads(DEFAULTS.read_text())["plot_defaults"]
+    plot.update(copy.deepcopy(registry["plot_defaults"]))
+    plot.update({k:v for k,v in (plot_options or {}).items() if v is not None})
+    if type(plot["bins"]) is not int or not 2 <= plot["bins"] <= 500 or not 50 <= plot["dpi"] <= 300:
+        raise ValueError("Invalid bins or dpi")
+    for key in ("x_range", "y_range", "color_range", "voltage_zoom", "charge_zoom"):
+        if key in plot:
+            pair = plot[key]
+            if len(pair) != 2 or not np.isfinite(pair).all() or pair[0] >= pair[1]:
+                raise ValueError(f"Invalid {key}")
+    for key in ("voltage_bin_width", "charge_bin_width", "voltage_zoom_bin_width", "charge_zoom_bin_width"):
+        if key in plot and (not np.isfinite(plot[key]) or plot[key] <= 0):
+            raise ValueError(f"Invalid {key}")
+    return dict(schema_version=2, selection=chosen,
+                reconstruction=[resolve("reconstruction", n, RECONSTRUCTIONS, [None,None,None]) for n in reconstruction],
+                min_valid=minimum, plot=plot, registry_path=str(path))
 
 
-def load_geometry(run, explicit=None):
+def load_geometry(run, explicit=None, reconstruction=True):
     directory = PROJECT / "config/electrodes"
     path = Path(explicit) if explicit else directory/(run+".json") if (directory/(run+".json")).is_file() else directory/(run+".csv")
     if not path.is_file():
@@ -65,13 +88,16 @@ def load_geometry(run, explicit=None):
         with path.open() as stream:
             rows = list(csv.DictReader(stream))
     used = set()
+    axes_used = set()
     for row in rows:
         if row.get("role", "readout") != "readout":
             continue
         ch = int(row["channel"])
-        if ch not in range(1, 5) or ch in used:
+        coordinate_key = (ch, row.get("axis", "xy").lower())
+        if ch not in range(1, 5) or coordinate_key in axes_used:
             raise ValueError("Invalid or duplicate geometry channel")
         used.add(ch)
+        axes_used.add(coordinate_key)
         if "axis" in row:
             axis = row["axis"].lower()
             if axis not in ("x", "y"):
@@ -84,10 +110,10 @@ def load_geometry(run, explicit=None):
                     pixels[ch-1, i] = float(value)
         if not np.isfinite(pixels[ch-1]).any() or np.isinf(pixels[ch-1]).any():
             raise ValueError("Nonfinite geometry coordinates")
-    if len(used) < 2:
+    if reconstruction and len(used) < 2:
         raise ValueError("At least two readout channels must be configured")
     active = np.isfinite(pixels).any(axis=1)
-    if not any(np.isfinite(pixels[active, i]).all() for i in (0, 1)):
+    if reconstruction and not any(np.isfinite(pixels[active, i]).all() for i in (0, 1)):
         raise ValueError("Readout channels must share at least one known axis")
     return pixels, dict(status="configured", source=str(path), auto_detection=False,
                         pixels_um=[[float(v) if np.isfinite(v) else None for v in p] for p in pixels], rows=rows)

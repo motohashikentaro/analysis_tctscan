@@ -1,7 +1,8 @@
 #pragma once
-#include <optional>
 #include <string>
+#include <vector>
 namespace tctscan{
-// Feature files use the new pipeline; raw files retain the legacy comparison path.
-std::optional<int> TryFeatureAnalysis(int argc, char** argv, const std::string& analysis);
+// All ordinary analysis apps use the same feature-only implementation.
+int RunPythonScript(const std::string& script, const std::vector<std::string>& arguments);
+int RunFeatureAnalysis(int argc, char** argv, const std::string& analysis);
 }

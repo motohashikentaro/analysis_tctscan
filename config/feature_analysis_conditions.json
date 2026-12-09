@@ -1,14 +1,23 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "selection": {
-    "all_events": {"min_amplitude_mv": 0, "min_snr": 0, "exclude_clipped": false, "exclude_window_edge": false, "max_fit_chi2_ndf": null},
-    "signal8": {"min_amplitude_mv": 8, "min_snr": 5, "exclude_clipped": true, "exclude_window_edge": true, "max_fit_chi2_ndf": null},
-    "amplitude8": {"min_amplitude_mv": 8, "min_snr": 0, "exclude_clipped": true, "exclude_window_edge": true, "max_fit_chi2_ndf": null}
+    "all_events": {"function": "all_events", "version": 1, "parameters": {}},
+    "amplitude8": {"function": "signal", "version": 1, "parameters": {
+      "min_amplitude_mv": 8, "min_snr": 0, "exclude_clipped": true,
+      "exclude_window_edge": true, "max_fit_chi2_ndf": null
+    }}
   },
   "reconstruction": {
-    "centroid9": {"channels": [2, 3, 4], "weights": ["A", "A2", "Q"]},
-    "centroid2": {"channels": [2], "weights": ["A", "A2", "Q"]}
+    "voltage": {"function": "voltage", "version": 1, "label": "Voltage", "parameters": {}},
+    "voltage_squared": {"function": "voltage_squared", "version": 1, "label": "Voltage²", "parameters": {}},
+    "charge": {"function": "charge", "version": 1, "label": "Charge", "parameters": {}}
   },
-  "statistics": {"standard": {"min_valid": 20}},
-  "plot": {"standard": {"bins": 100, "dpi": 130}}
+  "default_reconstruction": ["voltage", "voltage_squared", "charge"],
+  "min_valid": 20,
+  "plot_defaults": {
+    "bins": 100, "dpi": 130, "individual_plots": false, "annotations": false,
+    "voltage_bin_width": 1, "charge_bin_width": 5,
+    "voltage_zoom": [-5, 50], "charge_zoom": [0, 100],
+    "voltage_zoom_bin_width": 0.5, "charge_zoom_bin_width": 1
+  }
 }

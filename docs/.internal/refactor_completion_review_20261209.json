@@ -1,0 +1,227 @@
+{
+  "date": "2026-12-09",
+  "result": "incomplete",
+  "unmet_requirements": 2,
+  "review_scope": "Final requirement audit and wording-only documentation edits; implementation, settings and existing Results unchanged",
+  "findings": [
+    {
+      "id": "usage_records",
+      "area": "saved event counts and figure annotations",
+      "specification": [
+        "docs/specs/common.md",
+        "docs/specs/scan_amplitude.md",
+        "docs/specs/scan_xy_maps.md",
+        "docs/specs/electrode_voltage_overlay.md"
+      ],
+      "evidence": "Per-sample/channel mean_count and charge_count are transient; region sample/invalid counts and requested figure annotations are incomplete",
+      "locations": [
+        "tools/feature_analysis.py:summarize",
+        "tools/analyze_features.py:human_plots",
+        "tools/feature_distribution_plots.py:draw_intervals"
+      ]
+    },
+    {
+      "id": "individual_plot_context",
+      "area": "optional standalone figure decorations",
+      "specification": [
+        "docs/specs/plotting.md",
+        "docs/specs/position_reconstruction.md",
+        "docs/specs/threshold_histograms.md"
+      ],
+      "evidence": "Series replay drops bias zero reference, reconstruction identity reference and distance percentile bands",
+      "locations": [
+        "tools/feature_plot_support.py:PlotWriter.save"
+      ]
+    }
+  ],
+  "tests": {
+    "cpp_numeric": 6,
+    "feature_root": "passed",
+    "feature_acceptance": 25,
+    "descriptions": 7,
+    "result": "passed",
+    "commands": [
+      "make -j2 test test-features test-feature-analysis",
+      "python tests/test_plot_descriptions.py"
+    ],
+    "log_sha256": {
+      "tests.log": "3526cea8af5bd19efd8d468ab9e6b944ca2503938e4762e7cc849787dfefb86b",
+      "descriptions.log": "579d9d656cf4497c803950d172a3031812b6e6ab774d973632317e9bc495d115"
+    }
+  },
+  "artifact_verification": {
+    "results": [
+      {
+        "run": "scan_20261021_164141",
+        "app": "scan_amplitude",
+        "pngs": 2,
+        "events": 322000,
+        "current_signature": true,
+        "hashes": true,
+        "names": true
+      },
+      {
+        "run": "scan_20261021_164141",
+        "app": "propagation_scan",
+        "pngs": 2,
+        "events": 322000,
+        "current_signature": true,
+        "hashes": true,
+        "names": true
+      },
+      {
+        "run": "scan_20261021_164141",
+        "app": "position_reconstruction",
+        "pngs": 42,
+        "events": 322000,
+        "current_signature": true,
+        "hashes": true,
+        "names": true
+      },
+      {
+        "run": "scan_20261021_164141",
+        "app": "threshold_histograms",
+        "pngs": 6,
+        "events": 322000,
+        "current_signature": true,
+        "hashes": true,
+        "names": true
+      },
+      {
+        "run": "scan_20261021_164141",
+        "app": "electrode_voltage_overlay",
+        "pngs": 2,
+        "events": 322000,
+        "current_signature": true,
+        "hashes": true,
+        "names": true
+      },
+      {
+        "run": "scan_20261023_120009",
+        "app": "scan_xy_maps",
+        "pngs": 3,
+        "events": 882000,
+        "current_signature": true,
+        "hashes": true,
+        "names": true
+      },
+      {
+        "run": "scan_20261023_120009",
+        "app": "propagation_xy_maps",
+        "pngs": 6,
+        "events": 882000,
+        "current_signature": true,
+        "hashes": true,
+        "names": true
+      },
+      {
+        "run": "scan_20261023_120009",
+        "app": "position_reconstruction",
+        "pngs": 128,
+        "events": 882000,
+        "current_signature": true,
+        "hashes": true,
+        "names": true
+      }
+    ],
+    "pngs": 194,
+    "raw_average_pngs": 3,
+    "result": "passed"
+  },
+  "focused_diagnostics": {
+    "event_count_audit": {
+      "voltage": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "charge": [
+        3,
+        3,
+        2,
+        3
+      ],
+      "persisted_validation_keys": [
+        "common_policy",
+        "events",
+        "leading_time",
+        "mean_policy",
+        "numeric_sha256",
+        "partial_input",
+        "reconstruction",
+        "sample_event_counts",
+        "samples",
+        "time"
+      ]
+    },
+    "optional_figure_audit": {
+      "voltage_common_x_bias": {
+        "summary": 3,
+        "individual": {
+          "voltage_common_x_bias__panel1_2_ch.png": 0,
+          "voltage_common_x_bias__panel2_3_ch.png": 0,
+          "voltage_common_x_bias__panel3_4_ch.png": 0
+        }
+      },
+      "voltage_common_x_reconstruction": {
+        "summary": 3,
+        "individual": {
+          "voltage_common_x_reconstruction__panel1_2_ch.png": 0,
+          "voltage_common_x_reconstruction__panel2_3_ch.png": 0,
+          "voltage_common_x_reconstruction__panel3_4_ch.png": 0
+        }
+      },
+      "C1_distance_signed": {
+        "summary_bands": 2,
+        "individual_profile_bands": {
+          "C1_distance_signed__panel2_Mean.png": 0,
+          "C1_distance_signed__panel2_Median.png": 0,
+          "C1_distance_signed__panel4_Mean.png": 0,
+          "C1_distance_signed__panel4_Median.png": 0
+        }
+      }
+    }
+  },
+  "preservation": {
+    "source_and_config_changed": false,
+    "before_manifest_sha256": "9326c251b50a7185dd52b682b43e4f5ca3a33a6f918acbea5dafa41906b9c44f",
+    "frozen_sources_unchanged": true,
+    "frozen_timing_plotters_unchanged": true,
+    "existing_results_unchanged": true,
+    "historical_records_unchanged": true,
+    "existing_non_markdown_files": 145
+  },
+  "documentation": {
+    "wording_only": true,
+    "existing_documents": 18,
+    "files": [
+      "AGENTS.md",
+      "README.md",
+      "docs/.internal/README.md",
+      "docs/README.md",
+      "docs/feature_analysis.md",
+      "docs/feature_root.md",
+      "docs/issues_and_outlook.md",
+      "docs/reuse.md",
+      "docs/run_geometry_check.md",
+      "docs/specs/README.md",
+      "docs/specs/common.md",
+      "docs/specs/output.md",
+      "docs/specs/plotting.md",
+      "docs/specs/propagation_scan.md",
+      "docs/specs/propagation_xy_maps.md",
+      "docs/specs/scan_xy_maps.md",
+      "docs/template_timing_frozen.md",
+      "docs/validation.md"
+    ],
+    "exact_original_bytes_recovered_by_reversing_wording_edits": true,
+    "only_additional_navigation": "Link to this review in docs/.internal/README.md",
+    "numeric_definitions_conditions_and_commands_retained": true
+  },
+  "deferred_separately": [
+    "all-Run feature extraction/reanalysis",
+    "dedicated electrode classifier",
+    "template analysis resumption"
+  ]
+}

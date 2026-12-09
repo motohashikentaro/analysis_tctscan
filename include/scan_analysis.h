@@ -30,7 +30,7 @@ struct ScanResult{
     double z_max_um = 0.0;
 };
 
-ScanResult AnalyzeScan(RootfileReader& reader, const AnalysisOptions& options, bool xy_scan);
+// Legacy result types retained for the frozen ResultWriter and its reference API.
 
 } // namespace tctscan
 

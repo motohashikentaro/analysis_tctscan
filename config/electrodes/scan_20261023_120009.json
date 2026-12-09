@@ -1,0 +1,50 @@
+{
+  "run": "scan_20261023_120009",
+  "electrodes": [
+    {
+      "channel": 1,
+      "x_um": 1050.0,
+      "y_um": 550.0,
+      "width_um": 100.0,
+      "role": "readout",
+      "label": "C1"
+    },
+    {
+      "channel": 2,
+      "x_um": 1550.0,
+      "y_um": 550.0,
+      "width_um": 100.0,
+      "role": "readout",
+      "label": "C2"
+    },
+    {
+      "channel": 3,
+      "x_um": 1050.0,
+      "y_um": 50.0,
+      "width_um": 100.0,
+      "role": "readout",
+      "label": "C3"
+    },
+    {
+      "channel": 4,
+      "x_um": 1550.0,
+      "y_um": 50.0,
+      "width_um": 100.0,
+      "role": "readout",
+      "label": "C4"
+    }
+  ],
+  "provenance": {
+    "kind": "preserved_previous_complete_assignment",
+    "registered_date": "2026-12-09",
+    "previous_tag": "all_runs_20261207",
+    "previous_assignment_complete": true,
+    "note": "以前の採用済み座標を変更せず引継ぎ。電極位置判定の新実装による再評価は未実施。解析時は本設定のみ参照。",
+    "source_sha256": {
+      "geometry.json": "652c4dd3960dfb3f9ee3e0459c30a611dcbe3d737f12bdbcd51718828e7a5554",
+      "pixels_used.csv": "934556cc86ac235306793bdc2cc3de482097fe35fa126c1509df92c2e3a8a05f"
+    },
+    "source_archive": "before_feature_migration_20261208",
+    "source_relative_directory": "scan_20261023_120009/xy_analysis/all_runs_20261207/position_resolution"
+  }
+}
