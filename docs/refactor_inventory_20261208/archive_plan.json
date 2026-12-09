@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "execution": "NOT_EXECUTED",
+  "server_paths": "ユーザー提示パスを基準とする案。SSH等の確認はしていない。",
+  "full_results_policy": "resultsは個別整理せず丸ごと退避する。容量や状態の分類は今後の設計と復旧不要範囲の把握に用いる。",
+  "checksum_policy": "現manifestは大容量ファイルをstatしただけで転送照合には不十分。転送時には入力が変化していないことと、ファイル数・相対パス・サイズ・全ファイルの内容ハッシュを両側で照合する。小さな制御ファイルのみ今回SHA256を記録。",
+  "preserve": [
+    "隠しディレクトリと途中結果",
+    "平均波形ROOT",
+    "電極座標と条件",
+    "図説明とログ",
+    "バッチ・検証台帳",
+    "相対ディレクトリ構造"
+  ],
+  "manual_future_sequence": [
+    "退避先のディレクトリ名と内容を決定",
+    "対象への書き込みがないことをユーザーの環境で確認",
+    "ユーザーが転送前の内容ハッシュを作成",
+    "ユーザーがサーバーへ転送",
+    "ユーザーが転送先の内容を照合",
+    "照合記録をローカルとサーバーに保存",
+    "明示された削除工程でローカルを削除;実際のCドライブ空きも確認"
+  ],
+  "candidates": [
+    {
+      "path": "results/",
+      "allocated_bytes": 166533267456,
+      "scope": "全体;途中結果・平均波形・条件・説明・座標・バッチ台帳を含む",
+      "plan": "archive_entire_tree",
+      "server_destination_proposal": "~/work/lgad/analysis_tctscan_archives/before_feature_migration_20261208/results/",
+      "backup_verified": false,
+      "local_removal_gate": "ユーザーによる転送と全ファイル照合の完了後、ローカル削除を別工程として実施",
+      "overlaps": "途中結果の候補容量を追加加算しない"
+    },
+    {
+      "path": "results/**/.partial*/",
+      "allocated_bytes": 64333885440,
+      "scope": "中断・失敗した解析の候補5ディレクトリ",
+      "plan": "discardable; included_in_results_archive_proposal; no_deletion_now",
+      "server_destination_proposal": "results全体退避に含める案",
+      "backup_verified": false,
+      "local_removal_gate": "復旧しない方針は確定;今回の削除実行は禁止",
+      "overlaps": "results/の内数"
+    },
+    {
+      "path": "data/",
+      "allocated_bytes": 146357702656,
+      "scope": "ローカル生波形ROOT22個",
+      "plan": "retain_now; server_copies_reported_but_unverified",
+      "server_destination_proposal": "~/data/hiroshima_202610/<測定日>/",
+      "backup_verified": false,
+      "local_removal_gate": "feature検証と今後の生波形必要処理の整理、サーバーコピーとの内容照合を済ませてから検討",
+      "overlaps": "resultsとは別"
+    },
+    {
+      "path": "review/",
+      "allocated_bytes": 1119244288,
+      "scope": "旧結果と旧ソース;一部Git管理",
+      "plan": "supplementary_archive_candidate; retain_tracked_sources",
+      "server_destination_proposal": "resultsと区別したreview_snapshot/",
+      "backup_verified": false,
+      "local_removal_gate": "履歴資料とGit管理対象を区別し、退避照合後に必要性を判断",
+      "overlaps": "resultsとは別"
+    },
+    {
+      "path": "build/",
+      "allocated_bytes": 245567488,
+      "scope": "棚卸し生成直前の値;バイナリ・一時結果・過去スクリプト・検証記録が混在",
+      "plan": "supplementary_archive_candidate; do_not_run_make_clean",
+      "server_destination_proposal": "resultsと区別したbuild_history_snapshot/",
+      "backup_verified": false,
+      "local_removal_gate": "過去スクリプトと検証記録を保全し、生成可能なものだけ後で削除対象にする",
+      "overlaps": "新しい棚卸しファイル自身の容量を含まない"
+    },
+    {
+      "path": "bin/",
+      "allocated_bytes": 7016448,
+      "scope": "ビルド済み実行ファイル",
+      "plan": "retain_now; regenerable_after_environment_record",
+      "server_destination_proposal": "原則不要;必要なら実行環境情報と併せて保管",
+      "backup_verified": false,
+      "local_removal_gate": "実装・ROOT環境・ビルド手順を確保した後で検討",
+      "overlaps": "他と別"
+    }
+  ],
+  "destination_note": "退避先はサーバー上のコードリポジトリの隣を推奨。リポジトリ内のresults_archiveは現行.gitignoreで除外されていないため、大量ファイルを誤ってGit対象にしない配置にする。サーバー側の作成・確認はユーザーが行う。"
+}

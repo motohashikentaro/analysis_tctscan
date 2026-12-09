@@ -54,7 +54,7 @@ def main():
         if value is not None: shared.extend(['--'+key.replace('_', '-'), str(value)])
     position = work/'position_resolution'
     position_command = [sys.executable, str(PROJECT/'checks/position_resolution/check_position.py'),
-                        str(args.input.absolute()), '--auto-pixels', '--readout-channels', args.readout_channels,
+                        '--legacy-raw', str(args.input.absolute()), '--auto-pixels', '--readout-channels', args.readout_channels,
                         '--max-relative-amplitude', str(args.max_relative_amplitude), '--output-dir', str(position), *shared]
     if args.threshold_mv is not None: position_command += ['--threshold-mv', args.threshold_mv]
     run('position_resolution', position_command)
@@ -101,4 +101,9 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if '--legacy-raw' in sys.argv:
+        sys.argv.remove('--legacy-raw')
+        main()
+    else:
+        from analyze_features import main as feature_main
+        raise SystemExit(feature_main(default_analysis='xy_analysis'))

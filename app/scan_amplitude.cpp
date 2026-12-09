@@ -1,4 +1,5 @@
 #include "analysis_options.h"
+#include "feature_analysis_bridge.h"
 #include "plot_supporter.h"
 #include "result_writer.h"
 #include "scan_analysis.h"
@@ -9,6 +10,7 @@
 
 int main(int argc, char* argv[]){
     try{
+        if(auto status = tctscan::TryFeatureAnalysis(argc, argv, "scan_amplitude")) return *status;
         const auto kind = tctscan::AnalysisKind::kScanAmplitude;
         auto options = tctscan::ParseAnalysisOptions(argc, argv, kind);
         if(options.help) return 0;

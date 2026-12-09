@@ -1,0 +1,112 @@
+{
+  "current_policy": "旧途中解析は復旧せずfeatureを使う新方式で再解析。今回削除なし。",
+  "old_unfinished": [
+    {
+      "run": "scan_20261021_174728",
+      "analysis": "xy_analysis",
+      "old_output": "/home/motohashi/work/analysis_tctscan/results/scan_20261021_174728/xy_analysis/all_runs_20261207"
+    }
+  ],
+  "pending_old_verification": [
+    {
+      "run": "scan_20261016_224137",
+      "analysis": "xy_analysis",
+      "old_output": "/home/motohashi/work/analysis_tctscan/results/scan_20261016_224137/xy_analysis/all_runs_20261207",
+      "old_status": "geometry_unresolved"
+    }
+  ],
+  "old_verification_policy": "旧結果の独立照合が未完である事実を退避記録へ残す。今回は照合を実行しない。",
+  "partial_candidates": [
+    {
+      "path": "build/.xy_unresolved_validation_20261205.partial_gbc2igpw",
+      "files": 80,
+      "logical_bytes": 2689980,
+      "allocated_bytes": 2875392,
+      "proposed_action": "review_build_artifact; no_deletion_now",
+      "included_in": "build",
+      "content_verified": false
+    },
+    {
+      "path": "build/plot_guide_'_9w1s91eu/.hidden.partial_1",
+      "files": 2,
+      "logical_bytes": 34,
+      "allocated_bytes": 4096,
+      "proposed_action": "review_build_artifact; no_deletion_now",
+      "included_in": "build",
+      "content_verified": false
+    },
+    {
+      "path": "build/plot_guide_'_b5h2zc5f/.hidden.partial_1",
+      "files": 2,
+      "logical_bytes": 34,
+      "allocated_bytes": 4096,
+      "proposed_action": "review_build_artifact; no_deletion_now",
+      "included_in": "build",
+      "content_verified": false
+    },
+    {
+      "path": "build/plot_guide_'_vxif4wmz/.hidden.partial_1",
+      "files": 2,
+      "logical_bytes": 34,
+      "allocated_bytes": 4096,
+      "proposed_action": "review_build_artifact; no_deletion_now",
+      "included_in": "build",
+      "content_verified": false
+    },
+    {
+      "path": "build/position_validation_vusazk6h/.result.partial_y7cwm9j2",
+      "files": 5,
+      "logical_bytes": 831,
+      "allocated_bytes": 20480,
+      "proposed_action": "review_build_artifact; no_deletion_now",
+      "included_in": "build",
+      "content_verified": false
+    },
+    {
+      "path": "results/scan_20261021_154341/position_resolution_check/.geometry_100shots_v1.partial_0bqe2lnn",
+      "files": 5,
+      "logical_bytes": 864,
+      "allocated_bytes": 20480,
+      "proposed_action": "discardable_unfinished_but_no_deletion_now",
+      "included_in": "results",
+      "content_verified": false
+    },
+    {
+      "path": "results/scan_20261021_154341/xy_analysis/.shared_quality15_xy_20261205.partial_8repa0p1",
+      "files": 4,
+      "logical_bytes": 140446915,
+      "allocated_bytes": 140455936,
+      "proposed_action": "discardable_unfinished_but_no_deletion_now",
+      "included_in": "results",
+      "content_verified": false
+    },
+    {
+      "path": "results/scan_20261021_174728/xy_analysis/.all_runs_20261207.partial_68baw5zu",
+      "files": 31,
+      "logical_bytes": 64063151964,
+      "allocated_bytes": 64063229952,
+      "proposed_action": "discardable_unfinished_but_no_deletion_now",
+      "included_in": "results",
+      "content_verified": false
+    },
+    {
+      "path": "results/scan_20261022_112522/position_resolution_check/.geometry_100shots_v1.partial_15s44u0s",
+      "files": 5,
+      "logical_bytes": 863,
+      "allocated_bytes": 20480,
+      "proposed_action": "discardable_unfinished_but_no_deletion_now",
+      "included_in": "results",
+      "content_verified": false
+    },
+    {
+      "path": "results/scan_20261022_170308/xy_analysis/.all_runs_20261207.partial_7m0nyd0c",
+      "files": 15,
+      "logical_bytes": 130116363,
+      "allocated_bytes": 130158592,
+      "proposed_action": "discardable_unfinished_but_no_deletion_now",
+      "included_in": "results",
+      "content_verified": false
+    }
+  ],
+  "geometry_policy": "geometry_unresolvedは位置再構成まで成功したという意味ではない。過去の完了マーカーを改変しない。"
+}

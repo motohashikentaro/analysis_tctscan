@@ -138,4 +138,8 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if '--legacy-raw' in sys.argv:
+        sys.argv.remove('--legacy-raw')
+        sys.exit(main())
+    from analyze_features import main as feature_main
+    sys.exit(feature_main(default_analysis='geometry_check'))

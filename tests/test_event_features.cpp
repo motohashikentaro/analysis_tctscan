@@ -30,8 +30,16 @@ int main(){
         Near(f.charge_above_threshold_mv_ns, 84.64, 1e-9);
         Near(f.charge_rectangle_mv_ns, 14.72, 1e-9);
         Near(f.charge_8mv_mv_ns, 99.36, 1e-9);
-        Require(f.n_baseline_points == 31 && f.n_signal_points == 51 && f.peak_index == 60,
-                "Shared window endpoints or peak index differ");
+        Require(f.n_baseline_points == 31 && f.n_signal_points == 51,
+                "Shared window endpoints differ");
+        Near(f.peak_time_ns, 53, 1e-10);
+        Require(f.fit_status == FeatureStatus::kNotApplicable && std::isnan(f.fit_chi2_ndf),
+                "Linear condition must not claim fit results");
+        const auto linear_condition = SelectFeatureExtractionCondition("linear_cfd50_v1");
+        Require(linear_condition.method == FeatureMethod::kLinearCfd50, "Named condition dispatch");
+        RequireImplementedFeatureMethod(linear_condition);
+        Rejects([]{RequireImplementedFeatureMethod(SelectFeatureExtractionCondition("template_fit_v1"));});
+        Rejects([]{SelectFeatureExtractionCondition("unknown");});
 
         // Offset invariance and compatibility with existing numerical Charge and CFD.
         for(double height: {9., 75., 100.}){

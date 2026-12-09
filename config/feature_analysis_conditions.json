@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "selection": {
+    "all_events": {"min_amplitude_mv": 0, "min_snr": 0, "exclude_clipped": false, "exclude_window_edge": false, "max_fit_chi2_ndf": null},
+    "signal8": {"min_amplitude_mv": 8, "min_snr": 5, "exclude_clipped": true, "exclude_window_edge": true, "max_fit_chi2_ndf": null},
+    "amplitude8": {"min_amplitude_mv": 8, "min_snr": 0, "exclude_clipped": true, "exclude_window_edge": true, "max_fit_chi2_ndf": null}
+  },
+  "reconstruction": {
+    "centroid9": {"channels": [2, 3, 4], "weights": ["A", "A2", "Q"]},
+    "centroid2": {"channels": [2], "weights": ["A", "A2", "Q"]}
+  },
+  "statistics": {"standard": {"min_valid": 20}},
+  "plot": {"standard": {"bins": 100, "dpi": 130}}
+}

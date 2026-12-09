@@ -65,7 +65,6 @@ ChannelFeatures ExtractEventFeatures(const Waveform& w, const FeatureCondition& 
         [&](double t){return t * 1e9 == f.peak_time_ns;});
     const size_t peak = size_t(found - w.time_s.begin());
     Require(peak < w.time_s.size(), "Peak point not found");
-    out.peak_index = int(peak);
     auto s = [&](size_t i){return f.baseline_mv - w.voltage_v[i] * 1e3;};
 
     // Keep the legacy integration arithmetic, including fractional boundary triangles.

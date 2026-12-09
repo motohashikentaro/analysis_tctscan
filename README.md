@@ -34,6 +34,13 @@ make regression
 
 ## 共通の品質条件
 
+**現行のfeature入力解析は [feature解析の手順とcondition](docs/feature_analysis.md) を参照してください。**
+`config/feature_analysis_conditions.json`の名前付きconditionを組み合わせ、既定の信号選別は8 mVです。
+波高・leading chはイベント波高の平均を使います。出力はPNG・PLOT.md・CONDITIONS.mdと下位の最小検証記録です。
+旧Resultに依存せず、電極設定がないRunの位置再構成は明示的に省略します。
+以下に残る15 mV、生波形からの性能解析、イベントCSV、特定日付の手順は旧経路・比較用の記録です。
+これらの全面整理は⑤で行い、現在の標準手順と混同しないでください。
+
 性能評価の既定値は [`config/analysis_quality.json`](config/analysis_quality.json) に集約しています。
 現在は波高15 mV以上、S/N 5以上、有効数20以上、baseline 48–51 ns、signal 51.5–56.5 nsです。
 C++のCFD・テンプレート時刻評価、Pythonの位置再構成、Charge積分閾値の既定値はこの設定を参照します。
@@ -56,7 +63,8 @@ CFD交点、Chargeの積分境界、テンプレートfitのchi2/ndfなどは手
 conda activate root_env
 make -j2 bin/extract_features
 ./bin/extract_features data/scan_20261021_154341.root \
-    data/features/scan_20261021_154341.features.root
+    data/features/scan_20261021_154341.linear_cfd50_v1.root \
+    --condition linear_cfd50_v1
 make test-features
 ```
 
@@ -64,6 +72,8 @@ make test-features
 波高・S/Nなどによる採用判定を含めず、8 mVのCharge、8 mV／波高50%のToT、CFD50などを計算します。
 抽出条件と入力・コードの識別情報はROOT内のJSONに保存します。既存ファイルは上書きしません。
 枝一覧・計算定義・確認用の一部抽出は [feature ROOT仕様](docs/feature_root.md) を参照してください。
+現在は共通schema 2の`linear_cfd50_v1`を実装しています。時刻はDouble_tで、整数のピーク番号は保存しません。
+fit診断枝も共通形式に含めます。`template_fit_v1`は将来用の予約で、現時点では明示エラーになります。
 
 ### 測定ジオメトリの簡易チェック
 

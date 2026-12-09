@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "recorded_date": "2026-12-08",
+  "source": "このチャットのユーザー指示",
+  "permissions": {
+    "server_access": false,
+    "transfer": false,
+    "delete_existing_files": false,
+    "allowed": [
+      "ローカル読取",
+      "棚卸し資料と準備用コードの作成"
+    ]
+  },
+  "agreed": {
+    "raw_data": "生波形ROOT・TRCディレクトリ・測定CSVはhe06に保存済みとのユーザー申告。内容とローカル一致は未確認。",
+    "results": "平均波形を含むresultsには既存バックアップなし。個別選別せずサーバーに丸ごと退避する。",
+    "incomplete": "途中解析の復旧は不要。削除可能だが、今回削除は実行しない。feature生成後に新しく解析する。",
+    "future_output": "PNGを基本とし解析ごとのイベントCSVは原則生成しない。人向けファイルと最小検証用ファイルを分ける。",
+    "server_capacity": "ユーザー申告では退避容量の心配は不要。サーバー容量は問い合わせない。",
+    "source_refactor": "処理の入口・実装・条件・出力・テスト・文書の対応表を作り、使用中・確認用・過去・凍結を整理する。"
+  },
+  "proposed_defaults": {
+    "machine_directory": ".internal",
+    "human_files": [
+      "PNG",
+      "PLOTS.md"
+    ],
+    "machine_files": [
+      "抽出条件への参照",
+      "解析の実効条件",
+      "入力とコードの識別情報",
+      "件数と計算・採用状態の集計",
+      "図の機械可読説明",
+      "独立検証に必要な最小数値結果"
+    ],
+    "not_yet_implemented": true
+  },
+  "unresolved_later": [
+    "平均波形の供給方法とローカル保持範囲",
+    "最小数値結果の具体的な形式と粒度",
+    "8 mVを解析の採用閾値にも使うかは別の明示設定として確認する。現行共通値15 mVを暗黙変更しない。"
+  ]
+}

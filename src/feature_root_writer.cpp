@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <TFile.h>
+#include <TNamed.h>
 #include <TObjString.h>
 #include <TParameter.h>
 #include <TROOT.h>
@@ -27,7 +28,7 @@ struct FeatureRow{
     Double_t x_um = 0, y_um = 0, z_um = 0;
     Double_t baseline_mv[4], noise_mv[4], snr[4];
     Double_t peak_height_mv[4], peak_voltage_mv[4], peak_time_ns[4];
-    Int_t peak_index[4], n_baseline_points[4], n_signal_points[4];
+    Int_t n_baseline_points[4], n_signal_points[4];
     Bool_t clipped[4], peak_at_window_edge[4];
     Double_t cfd50_time_ns[4], cfd50_voltage_mv[4], cfd50_right_ns[4];
     Int_t cfd50_n_crossings[4];
@@ -35,6 +36,8 @@ struct FeatureRow{
     Double_t charge_left_ns[4], charge_right_ns[4], tot_8mv_ns[4], tot_cfd50_ns[4];
     Double_t t0_ns[4], dt_ns[4], trigger_elapsed_s[4];
     Int_t n_points[4], feature_status[4], cfd50_status[4], charge_status[4], tot_8mv_status[4], tot_cfd50_status[4];
+    Double_t fit_chi2_ndf[4], fit_residual_rms_mv[4];
+    Int_t fit_n_points[4], fit_ndf[4], fit_status[4];
 
     void Bind(TTree& tree){
 #define SCALAR(name, code) tree.Branch(#name, &name, #name "/" code)
@@ -43,7 +46,7 @@ struct FeatureRow{
         SCALAR(x_um, "D"); SCALAR(y_um, "D"); SCALAR(z_um, "D");
         ARRAY(baseline_mv, "D"); ARRAY(noise_mv, "D"); ARRAY(snr, "D");
         ARRAY(peak_height_mv, "D"); ARRAY(peak_voltage_mv, "D"); ARRAY(peak_time_ns, "D");
-        ARRAY(peak_index, "I"); ARRAY(n_baseline_points, "I"); ARRAY(n_signal_points, "I");
+        ARRAY(n_baseline_points, "I"); ARRAY(n_signal_points, "I");
         ARRAY(clipped, "O"); ARRAY(peak_at_window_edge, "O");
         ARRAY(cfd50_time_ns, "D"); ARRAY(cfd50_voltage_mv, "D"); ARRAY(cfd50_right_ns, "D");
         ARRAY(cfd50_n_crossings, "I");
@@ -53,6 +56,8 @@ struct FeatureRow{
         ARRAY(t0_ns, "D"); ARRAY(dt_ns, "D"); ARRAY(n_points, "I"); ARRAY(trigger_elapsed_s, "D");
         ARRAY(feature_status, "I"); ARRAY(cfd50_status, "I"); ARRAY(charge_status, "I");
         ARRAY(tot_8mv_status, "I"); ARRAY(tot_cfd50_status, "I");
+        ARRAY(fit_chi2_ndf, "D"); ARRAY(fit_residual_rms_mv, "D");
+        ARRAY(fit_n_points, "I"); ARRAY(fit_ndf, "I"); ARRAY(fit_status, "I");
 #undef SCALAR
 #undef ARRAY
     }
@@ -60,15 +65,17 @@ struct FeatureRow{
     void SetChannel(int ch, const EventData& event, const ChannelFeatures& f){
 #define COPY(name) name[ch] = f.name
         COPY(baseline_mv); COPY(noise_mv); COPY(snr);
-        COPY(peak_height_mv); COPY(peak_voltage_mv); COPY(peak_time_ns); COPY(peak_index);
+        COPY(peak_height_mv); COPY(peak_voltage_mv); COPY(peak_time_ns);
         COPY(n_baseline_points); COPY(n_signal_points); COPY(peak_at_window_edge);
         COPY(cfd50_time_ns); COPY(cfd50_voltage_mv); COPY(cfd50_right_ns); COPY(cfd50_n_crossings);
         COPY(charge_8mv_mv_ns); COPY(charge_above_threshold_mv_ns); COPY(charge_rectangle_mv_ns);
         COPY(charge_left_ns); COPY(charge_right_ns); COPY(tot_8mv_ns); COPY(tot_cfd50_ns);
+        COPY(fit_chi2_ndf); COPY(fit_residual_rms_mv); COPY(fit_n_points); COPY(fit_ndf);
 #undef COPY
         feature_status[ch] = int(f.feature_status); cfd50_status[ch] = int(f.cfd50_status);
         charge_status[ch] = int(f.charge_status); tot_8mv_status[ch] = int(f.tot_8mv_status);
         tot_cfd50_status[ch] = int(f.tot_cfd50_status);
+        fit_status[ch] = int(f.fit_status);
         const auto& w = event.waveforms[ch];
         clipped[ch] = w.clipped;
         t0_ns[ch] = w.time_s.front() * 1e9;
@@ -78,10 +85,14 @@ struct FeatureRow{
     }
 };
 
-std::string ExtractionConfig(const FeatureCondition& condition){
+std::string ExtractionConfig(const FeatureExtractionCondition& recipe){
+    const auto& condition = recipe.waveform;
     std::ostringstream json;
     json << std::setprecision(17)
-         << "{\"schema_version\":1,\"channel_order\":[1,2,3,4],"
+         << "{\"schema_version\":" << kFeatureSchemaVersion << ",\"channel_order\":[1,2,3,4],"
+         << "\"condition_name\":" << JsonQuote(recipe.name) << ','
+         << "\"condition_version\":" << recipe.version << ','
+         << "\"method\":" << JsonQuote(FeatureMethodName(recipe.method)) << ','
          << "\"baseline_window_ns\":[" << condition.baseline.begin_ns << ',' << condition.baseline.end_ns << "],"
          << "\"signal_window_ns\":[" << condition.signal.begin_ns << ',' << condition.signal.end_ns << "],"
          << "\"charge_threshold_mv\":" << kFeatureChargeThresholdMv << ','
@@ -102,10 +113,12 @@ std::string ExtractionConfig(const FeatureCondition& condition){
 "charge_no_threshold_excess":"peak_height <= threshold: total/above/rectangle = 0; intersections and ToT = NaN",
 "tot_8mv_method":"charge_right - charge_left",
 "tot_cfd50_method":"cfd50_right - cfd50_time",
-"undefined_values":"NaN; peak_index=-1 if feature calculation fails",
+"undefined_values":"NaN for unavailable numeric estimates; counts 0 and status not_applicable for non-fit methods",
+"schema_contract":"same tree names, branch names, types and C1-C4 array shapes for every condition; method estimates occupy the common fields, without duplicate raw features",
+"fit_diagnostics":"fit_chi2_ndf, fit_residual_rms_mv, fit_n_points, fit_ndf and fit_status are always present; fit acceptance cuts belong to downstream analysis",
 "event_selection":"all input events unless explicit max-events; no amplitude, SNR, clipping or window-edge cuts",
 "status_scope":"calculation only; no analysis acceptance decision",
-"status_codes":{"0":"ok","1":"invalid_waveform_or_window","2":"no_threshold_excess","3":"no_left_crossing","4":"no_right_crossing","5":"nonuniform_time_grid","6":"nonpositive_peak","7":"invalid_result"},
+"status_codes":{"0":"ok","1":"invalid_waveform_or_window","2":"no_threshold_excess","3":"no_left_crossing","4":"no_right_crossing","5":"nonuniform_time_grid","6":"nonpositive_peak","7":"invalid_result","8":"not_applicable"},
 "identity_mapping":{"sample_id":"raw waveforms.event_number","event_id":"raw waveforms.segment_number","source_entry":"raw waveforms entry index"}
 })json";
     return json.str();
@@ -118,9 +131,11 @@ void WriteJson(const char* name, const std::string& json){
 }
 
 void WriteFeatureRoot(const std::filesystem::path& input_path, const std::filesystem::path& output_path,
-                      long long max_events){
+                      long long max_events, const std::string& condition_name){
     namespace fs = std::filesystem;
     Require(max_events >= 0, "max-events must be nonnegative");
+    const auto recipe = SelectFeatureExtractionCondition(condition_name);
+    RequireImplementedFeatureMethod(recipe);
     const auto input = fs::absolute(input_path).lexically_normal();
     const auto output = fs::absolute(output_path).lexically_normal();
     Require(!fs::exists(output), "Output already exists: " + output.string());
@@ -150,7 +165,7 @@ void WriteFeatureRoot(const std::filesystem::path& input_path, const std::filesy
             FeatureRow row;
             row.Bind(features);
             features.SetAutoFlush(-16 * 1024 * 1024);
-            const FeatureCondition condition;
+            const auto& condition = recipe.waveform;
             for(Long64_t entry=0; entry<count; ++entry){
                 const auto event = reader.ReadEventEntry(entry);
                 auto& ids = seen.at(event.sample_id);
@@ -179,7 +194,11 @@ void WriteFeatureRoot(const std::filesystem::path& input_path, const std::filesy
                 Require(samples.Fill() > 0, "Failed writing sample metadata");
             }
             Require(samples.Write() > 0, "Failed writing samples TTree");
-            WriteJson("extraction_config", ExtractionConfig(condition));
+            WriteJson("extraction_config", ExtractionConfig(recipe));
+            TNamed condition_metadata("feature_condition", recipe.name.c_str());
+            Require(condition_metadata.Write() > 0, "Failed writing feature condition name");
+            TParameter<int> schema_metadata("feature_schema_version", kFeatureSchemaVersion);
+            Require(schema_metadata.Write() > 0, "Failed writing feature schema version");
             std::time_t now = std::time(nullptr);
             std::ostringstream timestamp;
             timestamp << std::put_time(std::gmtime(&now), "%Y-%m-%dT%H:%M:%SZ");

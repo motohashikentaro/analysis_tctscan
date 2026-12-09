@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "scope": "調査結果と後続対応案。解析仕様の変更は未実施。",
+  "findings": [
+    {
+      "id": "F01",
+      "topic": "feature入力への移行",
+      "observed": "新featureのWriterはあるが、位置・CFD等の既存解析は生波形または旧features.csvを読む。",
+      "evidence": [
+        "src/feature_root_writer.cpp",
+        "tools/analyze_xy.py:57",
+        "checks/position_resolution/check_position.py:829",
+        "src/propagation_analysis.cpp:15"
+      ],
+      "proposed_followup": "feature Readerと条件互換性確認を共通化する。"
+    },
+    {
+      "id": "F02",
+      "topic": "一時容量",
+      "observed": "--png-onlyでも特徴量CSVと再構成CSVを一時領域に生成する。保存PNGだけではピーク容量を減らせない。",
+      "evidence": [
+        "checks/position_resolution/check_position.py:389",
+        "checks/position_resolution/check_position.py:827",
+        "checks/position_resolution/check_position.py:839"
+      ],
+      "proposed_followup": "イベント単位の読込・集計・必要なヒストグラム作成に置換し、中間CSVを生成しない。"
+    },
+    {
+      "id": "F03",
+      "topic": "退避後の入力依存",
+      "observed": "全Run実行や実行例が過去results中のpixels_used.csvを読む。",
+      "evidence": [
+        "tools/analyze_all_runs.py:79",
+        "README.md",
+        "checks/position_resolution/README.md:297"
+      ],
+      "proposed_followup": "座標CSV17個と適用Run・条件を台帳に残し、必要な設定をconfigへ移す準備をする。現在は移動しない。"
+    },
+    {
+      "id": "F04",
+      "topic": "共通設定の責務",
+      "observed": "抽出窓・Charge閾値と、解析の波高・S/N・最低有効数が同じJSONにある。",
+      "evidence": [
+        "config/analysis_quality.json",
+        "tools/analysis_quality.py",
+        "AGENTS.md"
+      ],
+      "proposed_followup": "抽出・品質・再構成・描画の区分に整理し、各結果に実効値と入力feature条件を記録する。"
+    },
+    {
+      "id": "F05",
+      "topic": "保存済みfeatureで変えられない条件",
+      "observed": "新featureはCFD50・Charge8 mVだが旧解析はCFD比率やCharge閾値・時間窓をCLIで変更できる。",
+      "evidence": [
+        "src/event_features.cpp",
+        "include/event_features.h",
+        "tools/analyze_xy.py:24",
+        "src/analysis_options.cpp"
+      ],
+      "proposed_followup": "未保存の値への変更を後段だけで適用しない。明示エラーか、別条件の抽出工程が必要。"
+    },
+    {
+      "id": "F06",
+      "topic": "品質の適用箇所",
+      "observed": "旧Charge抽出とCFD計算にはclipped・窓端等の除外が含まれ、新featureには採用判定がない。",
+      "evidence": [
+        "checks/position_resolution/pulse_charge.h",
+        "src/propagation_analyzer.cpp",
+        "src/event_features.cpp"
+      ],
+      "proposed_followup": "旧品質条件を解析側の判定として明示し、計算成立と採否を分けて比較する。"
+    },
+    {
+      "id": "F07",
+      "topic": "平均波形",
+      "observed": "平均波形によるleading ch・波高マップはイベントfeatureの平均で置き換えられない。",
+      "evidence": [
+        "app/average_waveforms.cpp",
+        "src/propagation_analysis.cpp",
+        "src/scan_analysis.cpp"
+      ],
+      "proposed_followup": "27個の既存averages.rootを退避対象に含め、移行中は元波形または平均波形ROOTを別入力として確保する。"
+    },
+    {
+      "id": "F08",
+      "topic": "機械向け成果物の配置",
+      "observed": "条件・説明JSON・COMPLETEのルート配置を出力・説明生成・監視・テストが前提としている。",
+      "evidence": [
+        "src/result_writer.cpp:179",
+        "src/result_writer.cpp:185",
+        "tools/plot_descriptions.py:330",
+        "tools/watch_all_runs.py",
+        "tests/verify_xy_outputs.py"
+      ],
+      "proposed_followup": "下位.internalへの変更を共通出力APIとReader・監視・テストへ一括反映する。旧結果は書換えない。"
+    },
+    {
+      "id": "F09",
+      "topic": "再構成XY図",
+      "observed": "既存の応答図はStage X対再構成X／Stage Y対再構成Yである。",
+      "evidence": [
+        "checks/position_resolution/xy_support.py:217",
+        "checks/position_resolution/xy_support.py:242"
+      ],
+      "proposed_followup": "再構成X対再構成Yのイベント分布を新図として実装し、bias・stddev等の定義と混同しない。"
+    },
+    {
+      "id": "F10",
+      "topic": "電極とスキャン形状",
+      "observed": "Run台帳の原点共有・センサー区分、完全格子前提、候補と読み出しch対応の分離が必要。",
+      "evidence": [
+        "docs/run_catalog.md",
+        "checks/position_resolution/xy_support.py:19",
+        "src/scan_analyzer.cpp"
+      ],
+      "proposed_followup": "診断条件を保存して失敗を分類する。未対応chをデッドchやGNDと決めつけない。"
+    },
+    {
+      "id": "F11",
+      "topic": "過去の停止記録",
+      "observed": "旧メモの復旧方針は、途中結果を復旧せず新方式で再解析する最新方針と異なる。",
+      "evidence": [
+        "docs/restart_after_storage_cleanup.md",
+        "results/all_runs/all_runs_20261207/shutdown_recovery/manifest.json"
+      ],
+      "proposed_followup": "旧記録を過去の事実として残し、現在の方針をdecisions.jsonに保存する。古いPIDを操作しない。"
+    },
+    {
+      "id": "F12",
+      "topic": "文書と用語",
+      "observed": "README・AGENTS等に設定具体値・旧用語・日付別実行例が混在する。",
+      "evidence": [
+        "README.md",
+        "AGENTS.md",
+        "docs/numerical_definitions.md",
+        "docs/validation.md"
+      ],
+      "proposed_followup": "定義元・標準手順・開発ルール・履歴を分ける。過去の結果条件は現在値で書換えない。"
+    },
+    {
+      "id": "F13",
+      "topic": "buildとreviewの内容",
+      "observed": "buildに生成ヘッダーを含む32個のソース形式ファイルがあり、reviewにはGit対象外の旧結果がある。",
+      "evidence": [
+        "build",
+        "review",
+        "review/original_sources",
+        "review/migration_20261203.json"
+      ],
+      "proposed_followup": "ビルド成果物と履歴資料を区別する。全体の容量が小さいためまず補足退避を候補とし、自動削除しない。"
+    },
+    {
+      "id": "F14",
+      "topic": "検証のCSV依存",
+      "observed": "既存の回帰試験と独立照合はイベントCSVやルート階層の集計CSVを読む。",
+      "evidence": [
+        "tests/regression.py",
+        "tests/regression_propagation.py",
+        "tests/verify_xy_outputs.py",
+        "checks/position_resolution/test_check.py"
+      ],
+      "proposed_followup": "旧試験を消さず、featureからの独立集計と最小数値成果物の照合へ段階的に移行する。"
+    },
+    {
+      "id": "F15",
+      "topic": "凍結とビルド依存",
+      "observed": "テンプレート系は凍結だが通常APPSと全srcのリンク対象に含まれる。",
+      "evidence": [
+        "Makefile",
+        "app/peak_timing.cpp",
+        "include/template_timing.h"
+      ],
+      "proposed_followup": "凍結を維持しつつ通常解析と確認用処理の依存を整理する。"
+    },
+    {
+      "id": "F16",
+      "topic": "退避先とGit管理",
+      "observed": "現行.gitignoreはresults/を除外するがresults_archive/は除外しない。",
+      "evidence": [
+        ".gitignore"
+      ],
+      "proposed_followup": "退避先はサーバーのコードリポジトリの隣を候補にする。サーバー側の配置は未確認で、変更はユーザーが実施する。"
+    }
+  ]
+}

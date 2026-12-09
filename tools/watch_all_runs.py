@@ -112,4 +112,10 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    if '--legacy-raw' in sys.argv:
+        sys.argv.remove('--legacy-raw')
+        main()
+    else:
+        from watch_feature_runs import main as feature_main
+        raise SystemExit(feature_main())

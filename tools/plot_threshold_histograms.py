@@ -228,4 +228,10 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    if '--legacy-csv' in sys.argv:
+        sys.argv.remove('--legacy-csv')
+        main()
+    else:
+        from feature_diagnostics import main as feature_main
+        feature_main('distance')

@@ -55,6 +55,13 @@ test-features: bin/extract_features build/test_event_features
 	./build/test_event_features
 	python3 tests/test_feature_root.py
 
+.PHONY: test-feature-analysis
+test-feature-analysis: bin/extract_features bin/scan_amplitude bin/propagation_scan build/verify_feature_migration
+	python3 tests/test_feature_analysis.py
+
+build/verify_feature_migration: tests/verify_feature_migration.cpp $(OBJECTS)
+	$(CXX) $(CPPFLAGS) $(ROOT_CFLAGS) $(CXXFLAGS) $< $(OBJECTS) -o $@ $(LDLIBS)
+
 regression: all
 	python3 tests/regression.py
 

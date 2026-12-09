@@ -216,7 +216,7 @@ class PositionCheck(unittest.TestCase):
         pixels = work/"pixels.csv"
         # Deliberately irregular readout layout, not a 2x2 grid.
         pixels.write_text("channel,x_um,y_um\n1,1000,2000\n2,1500,2000\n3,2000,2000\n4,2000,2500\n")
-        command = [sys.executable, str(check.HERE/"check_position.py"), str(source), "--pixels", str(pixels), "--output-dir", str(work/"result")]
+        command = [sys.executable, str(check.HERE/"check_position.py"), '--legacy-raw', str(source), "--pixels", str(pixels), "--output-dir", str(work/"result")]
         proc = subprocess.run(command, text=True, capture_output=True)
         (work/"test.log").write_text(proc.stdout+proc.stderr)
         self.assertEqual(proc.returncode, 0, proc.stderr)

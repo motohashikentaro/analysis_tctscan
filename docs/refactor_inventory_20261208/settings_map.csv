@@ -1,0 +1,17 @@
+条件分類,項目,現在の定義元,現在値または方式,移行時の扱い
+特徴抽出,baseline区間,config/analysis_quality.json,48–51 ns,抽出条件として保存;後段で変更済みと偽装しない
+特徴抽出,ピーク探索区間,config/analysis_quality.json,51.5–56.5 ns,抽出条件として保存
+特徴抽出,ChargeとToTの閾値,config/analysis_quality.json;include/event_features.h,8 mV;新形式は8 mVをコンパイル時確認,採用閾値と分離;固定窓Chargeなし
+特徴抽出,CFDと相対ToT,src/event_features.cpp,波高50%;線形補間,featureにないCFD比率は後段だけで変更不可
+品質条件,波高とS/Nと最低有効数,config/analysis_quality.json,15 mV;S/N 5;20イベント,抽出条件から分離;解析別の実効値を記録
+品質条件,clippedと窓端ピーク,src/propagation_analyzer.cpp;checks/position_resolution/pulse_charge.h;check_position.py,旧解析で除外;新featureでは事実と計算状態のみ保存,feature Reader移行時に解析側の判定を明示
+再構成,使用ch数と重み,checks/position_resolution/check_position.py,2・3・4chと波高・波高二乗・Chargeの9通り,同一母集団と方法別母集団の違いを保持
+再構成,電極座標,config/electrodes/*.csv;--pixels;results内pixels_used.csv;自動検出,Runとセンサーによる,退避後のresultsに依存しない入力台帳を作る
+電極検出,サイズとピッチと信頼条件,check_position.py;xy_support.py,100 um;500 um;暗領域割合0.1;ch比2;候補差1.25等,共通品質条件に混ぜず手法設定としてまとめる
+電極検出,応答の閾値,check_position.py;xy_support.py,候補集計は共通品質値;対応付けはCLI値も使用,各段の実効値と意味を明示;一律に同値へ変更しない
+Run選択,除外Run,config/run_exclusions.json,scan_20261022_170308,元データの保存とは別に解析対象の選択として維持
+取得範囲,サンプルとイベントの選択,src/analysis_options.cpp;check_position.py;app/extract_features.cpp,旧CLI名称と新ID名称が混在,新用語へ整理;元ROOT枝との対応は維持
+平均波形,整列とleading ch,include/analysis_conditions.h;waveform_analyzer.cpp;propagation_analysis.cpp,trigger平均等;位置別平均波形の波高によるleading ch,イベント波高の平均で代用しない
+描画,再構成応答図と集計,check_position.py;xy_support.py;plot_descriptions.py,Stage対再構成と位置別統計・射影が混在,再構成X対再構成Yのイベント分布に変更;bias等の図と区別
+描画,ファイル生成とメタデータ,各出力実装;ResultWriter;plot_descriptions.py,通常モードは大量CSV;png-onlyは一時CSVを生成,PNGとPLOTS.mdを人向け;最小数値情報を下位.internalへ
+凍結手法,テンプレートの学習・評価条件,include/template_timing.h;CLI,学習波高200–350 mV;S/N20等,通常の性能品質条件と分けたまま凍結

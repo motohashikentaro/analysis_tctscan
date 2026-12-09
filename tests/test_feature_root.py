@@ -27,7 +27,9 @@ def fixture(path, mode="normal"):
         info.Branch("nsegments", count, "nsegments/I")
         for identity in (42, 84):
             sample_id[0] = identity
-            x[0] = identity
+            x[0] = 0 if mode == "z" else identity
+            y[0] = identity*2 if mode == "xy" else 2
+            z[0] = identity if mode == "z" else 3
             info.Fill()
         waveforms.Branch("segment_number", event_id, "segment_number/I")
         n_points = array("i", [121] * 4)
@@ -45,7 +47,10 @@ def fixture(path, mode="normal"):
         if mode == "duplicate":
             ids[-1] = (84, 0)
         for identity, event in ids:
-            sample_id[0], event_id[0], x[0] = identity, event, identity
+            sample_id[0], event_id[0] = identity, event
+            x[0] = 0 if mode == "z" else identity
+            y[0] = identity*2 if mode == "xy" else 2
+            z[0] = identity if mode == "z" else 3
             for ch, height in enumerate((100, 4, 0, 75)):
                 clipped[ch] = ch == 3
                 elapsed[ch] = event * .01
@@ -76,6 +81,11 @@ def check_output(path, ids, all_events=True, trigger=True):
         assert not output.IsZombie() and output.Get("complete").GetVal() == 1
         config = json.loads(str(output.Get("extraction_config").GetString()))
         provenance = json.loads(str(output.Get("provenance").GetString()))
+        assert output.Get("feature_schema_version").GetVal() == 2
+        assert config["schema_version"] == 2
+        assert str(output.Get("feature_condition").GetTitle()) == "linear_cfd50_v1"
+        assert config["condition_name"] == "linear_cfd50_v1" and config["condition_version"] == 1
+        assert config["method"] == "linear_interpolation"
         assert config["baseline_window_ns"] == [48, 51]
         assert config["signal_window_ns"] == [51.5, 56.5]
         assert config["charge_threshold_mv"] == 8 and config["cfd_fraction"] == .5
@@ -92,11 +102,16 @@ def check_output(path, ids, all_events=True, trigger=True):
             name = branch.GetName()
             if name not in {"sample_id", "event_id", "source_entry", "x_um", "y_um", "z_um"}:
                 assert branch.GetLeaf(name).GetLenStatic() == 4, name
-            assert name not in {"accepted", "pass_quality", "charge_fixed_mv_ns"}
+            assert name not in {"accepted", "pass_quality", "charge_fixed_mv_ns", "peak_index"}
+        assert tree.GetLeaf("peak_time_ns").GetTypeName() == "Double_t"
         for entry, event in enumerate(tree):
             assert (event.sample_id, event.event_id) == ids[entry]
             assert event.source_entry == entry and event.x_um == event.sample_id
             assert list(event.feature_status) == [0] * 4
+            assert list(event.fit_status) == [8] * 4
+            assert list(event.fit_n_points) == [0] * 4 and list(event.fit_ndf) == [0] * 4
+            assert all(math.isnan(v) for v in event.fit_chi2_ndf)
+            assert all(math.isnan(v) for v in event.fit_residual_rms_mv)
             assert event.clipped[3] and event.charge_status[3] == 0
             assert event.peak_height_mv[1] < 8 and event.cfd50_status[1] == 0
             assert event.charge_status[1] == 2 and event.charge_8mv_mv_ns[1] == 0
@@ -122,10 +137,25 @@ def main():
         ids = fixture(d / "input.root")
         extract(d / "input.root", d / "features.root")
         check_output(d / "features.root", ids)
+        extract(d / "input.root", d / "named.root", "--condition", "linear_cfd50_v1")
+        check_output(d / "named.root", ids)
+        with ROOT.TFile(str(d / "features.root")) as first, ROOT.TFile(str(d / "named.root")) as second:
+            def signature(tree):
+                return sorted((b.GetName(), b.GetLeaf(b.GetName()).GetTypeName(),
+                               b.GetLeaf(b.GetName()).GetLenStatic()) for b in tree.GetListOfBranches())
+            assert signature(first.Get("features")) == signature(second.Get("features"))
+            assert signature(first.Get("samples")) == signature(second.Get("samples"))
+        for condition in ("template_fit_v1", "unknown"):
+            result = extract(d / "input.root", d / "unavailable.root", "--condition", condition, success=False)
+            assert ("reserved but not implemented" if condition == "template_fit_v1" else "Unknown feature condition") in result.stderr
+            assert not (d / "unavailable.root").exists()
+        extract(d / "input.root", d / "bad.root", "--condition", "linear_cfd50_v1",
+                "--condition", "linear_cfd50_v1", success=False)
+        assert not (d / "bad.root").exists()
         original = (d / "features.root").read_bytes()
         extract(d / "input.root", d / "features.root", success=False)
         assert (d / "features.root").read_bytes() == original
-        extract(d / "input.root", d / "subset.root", "--max-events", 2)
+        extract(d / "input.root", d / "subset.root", "--max-events", 2, "--condition", "linear_cfd50_v1")
         check_output(d / "subset.root", ids[:2], all_events=False)
         for bad in ("-1", "0", "2x", "999999999999999999999"):
             extract(d / "input.root", d / "bad.root", "--max-events", bad, success=False)

@@ -922,4 +922,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if '--legacy-raw' in sys.argv:
+        sys.argv.remove('--legacy-raw')
+        main()
+    else:
+        from analyze_features import main as feature_main
+        raise SystemExit(feature_main(default_analysis='position_resolution_check'))

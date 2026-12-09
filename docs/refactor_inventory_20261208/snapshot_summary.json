@@ -1,0 +1,74 @@
+{
+  "created_utc": "2026-12-08T07:28:50.875391+00:00",
+  "git_commit": "b6a26bc417fda384e0cf351f96d4bb7d275735d1",
+  "manifest_directory": "build/refactor_inventory_20261208",
+  "snapshot_scope": "local files only; no server access, transfer, deletion or analysis execution",
+  "totals": [
+    {
+      "root": "bin",
+      "category": "(all)",
+      "files": 8,
+      "logical_bytes": 6996600,
+      "allocated_bytes": 7016448
+    },
+    {
+      "root": "build",
+      "category": "(all)",
+      "files": 4510,
+      "logical_bytes": 234474867,
+      "allocated_bytes": 245567488
+    },
+    {
+      "root": "data",
+      "category": "(all)",
+      "files": 22,
+      "logical_bytes": 146357557403,
+      "allocated_bytes": 146357702656
+    },
+    {
+      "root": "external",
+      "category": "(all)",
+      "files": 256,
+      "logical_bytes": 15926525,
+      "allocated_bytes": 16478208
+    },
+    {
+      "root": "results",
+      "category": "(all)",
+      "files": 96086,
+      "logical_bytes": 166294998946,
+      "allocated_bytes": 166533267456
+    },
+    {
+      "root": "review",
+      "category": "(all)",
+      "files": 372,
+      "logical_bytes": 1118369477,
+      "allocated_bytes": 1119244288
+    }
+  ],
+  "files_in_manifest": 101254,
+  "small_control_files_hashed": 1805,
+  "content_verification": "大容量CSV・ROOT・PNGの内容ハッシュは未計算。バックアップ照合済みを意味しない。",
+  "warnings": [],
+  "data_sources": {
+    "server": "ユーザー提示のtreeのみ;接続していない",
+    "local": "statと小制御ファイルの読取"
+  },
+  "source_maps": [
+    "code_map.csv",
+    "settings_map.csv",
+    "document_map.csv"
+  ],
+  "finding_count": 16,
+  "protected_average_roots": 27,
+  "protected_electrode_coordinates": 17,
+  "scripts": "tools/inventory_refactor.py --output-dir build/<未使用の名前> で再取得可能",
+  "no_actions": [
+    "サーバーへの接続",
+    "転送",
+    "既存解析ファイルの削除・移動",
+    "解析の再開",
+    "既存解析仕様の変更"
+  ]
+}

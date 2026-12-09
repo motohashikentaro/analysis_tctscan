@@ -71,13 +71,13 @@ def main():
         base = PROJECT/'results'/item['run']
         commands = []
         if item['kind'] == 'xy':
-            commands.append(('xy_analysis', [sys.executable, str(PROJECT/'tools/analyze_xy.py'), str(path), '--tag', args.tag]))
+            commands.append(('xy_analysis', [sys.executable, str(PROJECT/'tools/analyze_xy.py'), '--legacy-raw', str(path), '--tag', args.tag]))
         else:
             for name in ('scan_amplitude', 'propagation_scan'):
                 commands.append((name, [str(PROJECT/'bin'/name), str(path), '--tag', args.tag]))
             # Only reuse coordinates already established for this exact Run.
             pixels = base/'position_resolution_check/shared_quality15_20261205/pixels_used.csv'
-            cmd = [sys.executable, str(PROJECT/'checks/position_resolution/check_position.py'), str(path),
+            cmd = [sys.executable, str(PROJECT/'checks/position_resolution/check_position.py'), '--legacy-raw', str(path),
                    '--output-dir', str(base/'position_resolution_check'/args.tag), '--max-relative-amplitude', '0.6']
             if pixels.is_file():
                 cmd.extend(['--pixels', str(pixels)])
@@ -125,4 +125,8 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    if '--legacy-raw' in sys.argv:
+        sys.argv.remove('--legacy-raw')
+        sys.exit(main())
+    from analyze_all_features import main as feature_main
+    sys.exit(feature_main())

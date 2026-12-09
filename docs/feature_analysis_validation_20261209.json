@@ -1,0 +1,144 @@
+{
+  "phase": 3,
+  "status": "complete",
+  "date": "2026-12-09",
+  "scope": "feature Reader, named analysis conditions, feature-only standard entry points, bounded-memory calculations, minimal outputs, migration comparisons",
+  "pilot": {
+    "run": "scan_20261021_164141",
+    "samples": 161,
+    "events": 322000,
+    "waveforms": 1288000,
+    "feature": "data/features/scan_20261021_164141.linear_cfd50_v1.root",
+    "feature_bytes": 134147844,
+    "output": "results/scan_20261021_164141/xy_analysis/feature_migration_20261209_final",
+    "pngs": 30,
+    "result_bytes": 5260383
+  },
+  "comparisons": {
+    "raw_features": {
+      "result": "passed",
+      "events": 322000,
+      "channels": 1288000,
+      "cfd_comparisons": 782989,
+      "charge_comparisons": 1276645,
+      "accepted_between_8_and_15_mv": 159801,
+      "max_feature_difference": 0,
+      "max_charge_difference_mv_ns": 0,
+      "max_cfd_difference_ns": 0
+    },
+    "reconstruction": {
+      "result": "passed",
+      "events": 322000,
+      "samples": 161,
+      "methods": {
+        "n2_A": {
+          "valid": 299104,
+          "common_valid": 291301
+        },
+        "n2_A2": {
+          "valid": 299104,
+          "common_valid": 291301
+        },
+        "n2_Q": {
+          "valid": 299090,
+          "common_valid": 291301
+        },
+        "n3_A": {
+          "valid": 297205,
+          "common_valid": 291301
+        },
+        "n3_A2": {
+          "valid": 297205,
+          "common_valid": 291301
+        },
+        "n3_Q": {
+          "valid": 297173,
+          "common_valid": 291301
+        },
+        "n4_A": {
+          "valid": 291413,
+          "common_valid": 291301
+        },
+        "n4_A2": {
+          "valid": 291413,
+          "common_valid": 291301
+        },
+        "n4_Q": {
+          "valid": 291301,
+          "common_valid": 291301
+        }
+      },
+      "max_coordinate_difference_um": 0.0
+    },
+    "time_accepted": 782989,
+    "intended_change": "Event peak-height means replace peaks of averaged waveforms; tested independently using displaced pulses (10 versus 5)."
+  },
+  "checks": [
+    {
+      "command": "make test-feature-analysis",
+      "result": "passed",
+      "tests": 10
+    },
+    {
+      "command": "make test-features",
+      "result": "passed"
+    },
+    {
+      "command": "make test",
+      "result": "passed"
+    },
+    {
+      "command": "make test-xy",
+      "result": "passed"
+    },
+    {
+      "command": "python tests/test_feature_analysis.py Migration.test_existing_commands_and_batch",
+      "result": "passed",
+      "purpose": "final batch selection override and entry-point check"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "output_contract": {
+    "human": [
+      "PNG",
+      "PLOT.md",
+      "CONDITIONS.md"
+    ],
+    "internal": [
+      "conditions.json",
+      "validation.json",
+      "plot_descriptions.json",
+      "COMPLETE"
+    ],
+    "no_event_csv": true,
+    "no_reconstructed_coordinate_output": true,
+    "no_redraw_cache": true
+  },
+  "data_access": {
+    "server_access": false,
+    "old_results_input": false,
+    "raw_input_for_analysis": false,
+    "raw_input_for_comparison": true,
+    "all_run_extraction_or_analysis": false
+  },
+  "remaining": {
+    "phase4": [
+      "dedicated electrode decision and configuration workflow",
+      "reconstructed X versus reconstructed Y figure"
+    ],
+    "phase5": [
+      "remove redundant legacy implementation",
+      "complete README/AGENTS/history reorganization"
+    ],
+    "template": "template_fit_v1 extraction remains reserved until templates/training/evaluation policy are defined"
+  },
+  "notes": [
+    "Pilot comparison values are for identical 8 mV / SNR 5 conditions.",
+    "Numeric equality is evaluated on arrays and counters, not PNG hashes.",
+    "Old 15 mV defaults are retained only in the legacy comparison paths.",
+    "Verification logs and raw reports remain under build/."
+  ]
+}
